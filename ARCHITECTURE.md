@@ -336,7 +336,34 @@ fragments). A mapping mismatch guards every LF. normalize_page_text processes
 original newline offsets, preserves M24.1c joins and confirmed LF trimming, and
 replaces trailing ASCII spaces plus an ordinary line break with one space.
 Native-line interiors, intentional indentation/tabs, wide expressive runs and
-dash-edge spacing are preserved.
+dash-edge spacing are preserved. M24.2 does not remove any source characters.
+
+### M24.2 offline text batching
+
+domain.text_batching consumes the unchanged minimal JSON using PageText and
+rejects missing, duplicate or reordered physical pages. It neither imports the
+PDF engine nor changes extraction, IPC or multimodal review. Reconstruction
+returns immutable paragraphs and internal mapping in memory. Batches reference
+the same paragraph objects; no parallel persistent paragraph-text store exists.
+The earlier removal of paragraph/batch DTOs concerned the extraction subsystem;
+this new consumer is independent of it.
+
+Only LF closes a paragraph. Empty pages do not close pending text. A join adds
+one ASCII space iff neither source edge is whitespace; original edge whitespace
+is preserved, even when present on both sides. There are no lexical or layout
+heuristics. SourceRange offsets index the original page string, Portion offsets
+index the reconstructed paragraph string: both are Unicode character [start,
+end), never UTF-8 bytes or UTF-16 units. Paragraph.separators records synthetic
+space positions with no source range. Physical pages derive from portions.
+Whitespace-only paragraphs retain omitted source ranges internally; LF remains
+the explicit source delimiter. IDs start at 1 after empty paragraphs are omitted.
+
+The greedy packer counts paragraph content including synthetic spaces, with no
+JSON overhead or additional inter-paragraph separator. It never splits a
+paragraph; each oversized paragraph stands alone. The 12,000-character default
+is configurable. experiments.m24_text_batches reads a local JSON, audits exact
+ordered source coverage, and writes a minimal batches preview plus an optional
+content-free report. Mapping is intentionally excluded from that preview.
 
 ### 5.1 Intra-document priority classes
 

@@ -684,3 +684,17 @@ M24.1d refinement keeps alignment estimation conservative while removing word
 and width minima from justified endings. Use robust margin dispersion and
 local reference support. Check prova.pdf qualitatively and quantitatively,
 plus existing M24 regressions; no commit/push until the owner's next review.
+
+## M24.2 — Offline paragraph reconstruction and text batching
+
+Consume the unchanged M24.1d minimal JSON in an independent pure-text domain
+component. Only LF closes a paragraph; preserve cross-page continuations and
+exact source offsets with explicitly synthetic join spaces. Keep internal
+mapping separate from minimal batch previews and share paragraph objects in
+memory. Greedily pack whole consecutive paragraphs at a configurable 12,000
+content-character threshold, with oversized standalone batches.
+Provide a small offline development command and coverage report; inspect the
+refined prova.pdf JSON when available. Target AT-TEXT-09 with relevant
+AT-TEXT-03/04/07/08 regressions. Only targeted tests and git diff --check; no
+full suite, API, build, commit, push or next milestone. Preserve pre-existing
+uncommitted M24.1d work while creating codex/m24-2-text-batching from main.

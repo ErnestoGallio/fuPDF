@@ -1044,7 +1044,30 @@ AT-TEXT-08 boundary-space regression: ordinary `word \nnext`, `word\nnext`
 and `word  \nnext` yield one separator; same-line double spaces remain exact.
 Protect paragraph LF and alphabetic dehyphenation, expressive indentation/tabs,
 long-dash boundaries, unsafe native-layout binding and same-baseline/backwards
-fragments. Recheck all 55 school joins and exact expressive novel pages 21–24.
+fragments. Compare fresh prova.pdf output with prior JSON/batches, preserving
+paragraph IDs and the four multipage targets; independently check every source
+offset. Recheck all 55 school joins and exact expressive novel pages 21–24.
+
+### AT-TEXT-09 — M24.2 offline paragraph reconstruction and batching
+
+Consume unchanged M24.1d pages/page/text JSON. Verify paragraph IDs and source
+order, two/three-page continuations, explicit terminal/initial LF, blank pages,
+isolated titles and repeated empty paragraphs. Preserve boundary spaces/tabs
+and Unicode exactly; distinguish synthetic ASCII join spaces from source text.
+Assert half-open offsets against original page and reconstructed text, including
+non-BMP characters. Account for every non-LF source character exactly once,
+including omitted whitespace-only paragraphs; detect damaged/reordered mappings.
+Reject missing/reordered/duplicate physical pages instead of guessing joins.
+
+Verify greedy consecutive packing at/below/above the configurable threshold,
+default 12,000 content characters, and oversized standalone paragraphs. Flattened
+batches must reproduce all paragraph IDs in order without splits or overlaps.
+Preview JSON contains only batches/id/paragraphs/id/text. The offline CLI must
+preserve its input, prevent output/report aliases of that input, and report
+paragraph/batch counts, batch characters, multipage/oversized paragraphs and
+source coverage anomalies. Run against tmp/prova_m24d_refined.text.json when
+available. No API/model/prompt/annotation/GUI or multimodal changes; only targeted
+tests and git diff --check, without full suite or build for this milestone.
 
 ## M23.2 — Highlight colors
 

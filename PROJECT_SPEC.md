@@ -127,6 +127,20 @@ before inserting one space. Internal native-line spacing is untouched. Existing
 layout evidence protects expressive/indented/tabulated and anomalous boundaries;
 confirmed LF trimming and M24.1c alphabetic dehyphenation remain authoritative.
 
+### M24.2 offline text batching
+
+M24.2 adds offline text-only reconstruction over the unchanged M24.1d JSON.
+Only LF ends a paragraph; page boundaries, including empty pages, do not.
+Preserve source characters and whitespace. Between nonempty portions across
+pages, insert one ASCII space only when neither edge is whitespace, and mark
+that space as synthetic. Retain internal Unicode [start, end) source-page and
+paragraph offsets; omit empty/whitespace-only paragraphs from batches while
+accounting for their source ranges. IDs are sequential in document order.
+Pack consecutive whole paragraphs greedily by content length, default 12,000
+characters; an oversized paragraph occupies its own batch. Offline preview
+exports only batches/id/paragraphs/id/text. No API, prompt, annotation, GUI or
+multimodal review change is part of M24.2.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

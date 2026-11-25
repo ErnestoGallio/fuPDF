@@ -1,6 +1,9 @@
 import pytest
 
 from pdf_annotator.domain.structured_text import normalize_page_text
+from pdf_annotator.domain.text_batching import (
+    audit_reconstruction, build_batches, read_pages, reconstruct_paragraphs,
+)
 from pdf_annotator.worker.paragraph_evidence import text_break_offsets
 
 
@@ -44,6 +47,26 @@ def test_geometry_protection_uses_original_offsets_even_after_dehyphenation():
     native = "ana-\nlizzare \nframmento"
     protected = frozenset({native.index("\n", native.index("lizzare"))})
     assert normalize_page_text(native, protected_breaks=protected) == "analizzare  frammento"
+
+
+def test_multipage_mapping_uses_new_json_without_removing_source_spaces():
+    texts = [normalize_page_text("primo  interno \nseguito \n"),
+             normalize_page_text("secondo \ntermine")]
+    pages = read_pages({"pages": [{"page": i, "text": text} for i, text in enumerate(texts, 1)]})
+    result = reconstruct_paragraphs(pages)
+    paragraph, = result.paragraphs
+    assert paragraph.text == "primo  interno seguito secondo termine"
+    assert paragraph.separators == ()
+    assert paragraph.pages == (1, 2)
+    assert audit_reconstruction(pages, result) == ()
+    assert build_batches(result.paragraphs)[0].paragraphs[0] is paragraph
+    assert paragraph.portions[0].source.end == len(texts[0])
+    # M24.2 must also retain an older input's original double spaces verbatim.
+    old_pages = read_pages({"pages": [{"page": 1, "text": "prima  "}, {"page": 2, "text": "seconda"}]})
+    old = reconstruct_paragraphs(old_pages)
+    assert old.paragraphs[0].text == "prima  seconda"
+    assert old.paragraphs[0].separators == ()
+    assert audit_reconstruction(old_pages, old) == ()
 
 
 @pytest.mark.parametrize("kind,protected", [
