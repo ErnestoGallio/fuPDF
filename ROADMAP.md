@@ -698,3 +698,16 @@ refined prova.pdf JSON when available. Target AT-TEXT-09 with relevant
 AT-TEXT-03/04/07/08 regressions. Only targeted tests and git diff --check; no
 full suite, API, build, commit, push or next milestone. Preserve pre-existing
 uncommitted M24.1d work while creating codex/m24-2-text-batching from main.
+
+## M25.1 — Canonical document IR
+
+Prerequisite: consolidated M24.1d/M24.2 and spacing correction on clean main.
+Introduce a destination-independent immutable domain contract, M24 adapter,
+body review projection reusing build_batches, deterministic versioned diagnostic
+JSON and offline CLI. Represent structural blocks, formatting facts, notes and
+links without recognizing them. Keep normalized provenance distinct from
+unavailable native glyph geometry and transformation history. Target
+AT-IR-01..04 and local M24 regressions. No M24 rewrite, UI, DOCX, AI, annotation
+or multimodal pipeline changes. No dependency/full suite/build/API/commit/push.
+M25.2 must address native evidence and note/reference recognition separately;
+note inclusion in review batches is deferred to M25.3. Neither is started here.

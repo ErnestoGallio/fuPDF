@@ -365,6 +365,40 @@ is configurable. experiments.m24_text_batches reads a local JSON, audits exact
 ordered source coverage, and writes a minimal batches preview plus an optional
 content-free report. Mapping is intentionally excluded from that preview.
 
+### M25.1 DocumentIR
+
+domain.document_ir is an immutable typed contract with no Qt/PDF engine/API/DOCX
+imports. DocumentIR has physical pages, a block table, independent body reading
+order, notes/references and optional verified metadata facts. Paragraph content
+is the existing M24 Paragraph object (including portions and synthetic offsets),
+not a second text store. Structural child IDs express sections/lists; note
+paragraph IDs are ordered by Note.content and excluded from the body order.
+Note kind and document/section scope do not encode physical placement. Repeated
+visible labels are permitted; document/block/note/reference IDs are unique.
+
+Attributes reference Unicode [start,end) runs in block content, so they do not
+copy text. Missing attributes are unknown. Evidence is explicit (source fact),
+deterministic (a reproducible derivation) or unresolved, never an invented score.
+Explicit false/None differs from unresolved. Note links are confirmed, uncertain
+(optionally naming a candidate) or unresolved (no target). Structural references,
+ranges, cycles and contradictory links are validated.
+
+Normalized portions index M24 page strings; they never imply native glyph
+correspondence. Provenance separately holds native page/character references,
+canonical unrotated PdfQuad values and native-link state. Native character
+offsets require a named text-source contract. A future transformation ledger
+can reference native inputs and block-result ranges; None means unrecorded,
+while an empty tuple means recorded with no transformations. M24 currently
+supplies neither native links nor a transformation ledger: no reverse inference.
+
+domain.document_ir_m24 audits and reuses the M24 reconstruction, preserving
+paragraph IDs. It prefixes IR IDs with caller-supplied document identity; IDs
+never depend on batch thresholds. The CLI fallback SHA identifies the canonical
+normalized extraction, not PDF file identity. Diagnostic schema_version=1 is
+internal and deterministic. The body review projection calls existing
+build_batches and excludes note content until M25.3; unsupported textual kinds
+raise an error rather than disappearing silently. No M24 or multimodal changes.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

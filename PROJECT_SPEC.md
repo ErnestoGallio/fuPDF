@@ -141,6 +141,19 @@ characters; an oversized paragraph occupies its own batch. Offline preview
 exports only batches/id/paragraphs/id/text. No API, prompt, annotation, GUI or
 multimodal review change is part of M24.2.
 
+### M25.1 canonical document model (offline contract only)
+
+DocumentIR represents logical reading order separately from physical pages,
+typed structural blocks, text attributes, notes and references. The M24 adapter
+creates only deterministic paragraphs; no heading/list/section/note detection.
+Reuse M24.2 text/mappings and greedy batching without copying paragraph text.
+Normalized JSON provenance is distinct from native character/geometry links,
+which remain unresolved when unavailable. Missing typography/normalization
+history is unknown, not inferred. Note IDs are independent of visible labels;
+footnote/endnote kind and document/section scope are independent of page number.
+Versioned deterministic diagnostics and offline tooling only: no DOCX export,
+AI integration, annotation/localization change or multimodal pipeline change.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

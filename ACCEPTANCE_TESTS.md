@@ -1069,6 +1069,30 @@ source coverage anomalies. Run against tmp/prova_m24d_refined.text.json when
 available. No API/model/prompt/annotation/GUI or multimodal changes; only targeted
 tests and git diff --check, without full suite or build for this milestone.
 
+## M25.1 — DocumentIR offline contract
+
+AT-IR-01: immutable domain DTOs for physical pages, independent logical order,
+paragraph/heading/section/list/item/unclassified blocks, runs and fact origins.
+Unknown attributes differ from explicit false/absence. Validate IDs, graph
+references/cycles, source/run ranges and unresolved native provenance. Domain
+imports must not load Qt, PyMuPDF or DOCX. Metadata is optional and factual.
+
+AT-IR-02: synthetic footnote with multiple paragraphs, endnotes scoped to two
+sections with repeated label 1, document endnote, confirmed/uncertain/unresolved
+references, unknown blocks and native placements independent of editorial kind.
+Check diagnostic serialization; do not claim automatic recognition or DOCX.
+
+AT-IR-03: adapt corrected prova M24 JSON to 105 unchanged paragraphs, preserving
+all characters, IDs, portions, synthetic separators and four multipage targets.
+Reuse objects, audit original offsets, create no notes/headings. Body review
+projection must match previous M24 batches exactly: 33/31/20/21 paragraphs,
+11478/11657/11871/9185 characters. Reuse the existing greedy implementation.
+
+AT-IR-04: schema-versioned deterministic Unicode JSON and offline CLI; stable
+IDs under repeat runs/batch thresholds, input field order and JSON whitespace.
+Protect input/output aliases, explicitly omit unknown native links/geometry and
+unrecorded transformations. No API/build/full suite; targeted local checks only.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette
