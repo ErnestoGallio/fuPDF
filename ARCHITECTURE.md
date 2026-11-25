@@ -310,6 +310,34 @@ M24.1c uses domain.structured_text.normalize_page_text only from the M24
 worker adapter: alphabetic line-end hyphens are joined before existing line
 flattening. Native flags, base_textpage and multimodal matching stay unchanged.
 
+M24.1d adds transient paragraph_evidence mapping from the same TextPage's
+DICT/WORDS in sort=False order. It requires exact equality of native text and
+concatenated layout lines before using any newline offset; otherwise it falls
+back to M24.1c. The pure paragraph_breaks classifier samples native blocks or
+at most 17 adjacent compatible native lines, without introducing segments or
+reordering anything. It estimates justified/left/uncertain alignment and
+returns only a set of native LF positions. normalize_page_text protects these
+boundaries from dehyphenation, trims only boundary-adjacent indentation/spaces
+and retains a terminal LF only with evidence. No layout enters DTOs/JSON.
+For justified endings, reference right margin is the median of the established
+full-line cohort; tolerance is max(0.1 font sizes, 3 * 1.4826 * right-edge MAD).
+The ordinary-line sample/alignment classification thresholds are unchanged.
+No word count, line-width percentage or next-line indent is required for such
+an ending. Its margin needs nearby compatible native support; same-baseline
+fragments, unrelated typography and trailing hyphens do not authorize this
+criterion. A blank next row does not suppress an independently proven ending.
+Tabulated/expressively spaced text is excluded conservatively. A native page
+end is not a paragraph boundary.
+
+M24.1d boundary-space correction reuses that exact native-layout binding.
+text_break_offsets returns the unchanged paragraph classification plus guarded
+normalization boundaries (unreliable blocks/lines, same-baseline or backwards
+fragments). A mapping mismatch guards every LF. normalize_page_text processes
+original newline offsets, preserves M24.1c joins and confirmed LF trimming, and
+replaces trailing ASCII spaces plus an ordinary line break with one space.
+Native-line interiors, intentional indentation/tabs, wide expressive runs and
+dash-edge spacing are preserved.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

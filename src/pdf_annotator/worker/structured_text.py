@@ -10,6 +10,7 @@ from ..domain.structured_text import (ExtractionIdentity, PageText, MAX_PAGE_JSO
 from .review_localization_text import EXTRACTION_FLAGS, base_textpage
 from .review_snapshot import ReviewError
 from .text_service import MAX_PATHOLOGICAL_PAGE_CHARACTERS, WorkerTextService
+from .paragraph_evidence import text_break_offsets
 
 
 def extract_page(document, page_index: int) -> PageText:
@@ -23,7 +24,9 @@ def extract_page(document, page_index: int) -> PageText:
     text = page.get_text("text", textpage=textpage, sort=False)
     if len(text) > MAX_PATHOLOGICAL_PAGE_CHARACTERS:
         raise ReviewError("TEXT_PAGE_TOO_LARGE", "Pagina troppo grande per l’esportazione testuale.")
-    return PageText(page_index + 1, normalize_page_text(text))
+    paragraphs, protected = text_break_offsets(textpage, text)
+    return PageText(page_index + 1, normalize_page_text(text, paragraph_breaks=paragraphs,
+                                                     protected_breaks=protected))
 
 
 def export_page(service: WorkerTextService, revision: int, payload: dict) -> dict:

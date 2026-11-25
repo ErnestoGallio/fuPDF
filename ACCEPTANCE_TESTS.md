@@ -1005,7 +1005,7 @@ Required before v1 completion:
 AT-TEXT-01: match native sort=False text per physical page; replace line breaks
 with spaces, preserve internal spacing, Unicode and hyphens, exclude comments.
 AT-TEXT-02: reuse existing multimodal localization; ambiguous text is rejected.
-AT-TEXT-03: export exactly pages/page/text, with no extra fields or CR/LF.
+AT-TEXT-03: export exactly pages/page/text with no extra fields or CR; M24.1d permits only confirmed paragraph LF.
 AT-TEXT-04: retain empty pages and their physical numbering; no batch duplicates.
 AT-TEXT-05: bounded IPC/private files, stale identity/revision rejection,
 background atomic export, tab binding, Save As invalidation and close cleanup.
@@ -1022,6 +1022,29 @@ compounds split at a line end as inherently ambiguous under this rule.
 On the local school proof audit all 55 changes and the C++ listings; localize
 analizzare/riguardano/chiamante with the existing multimodal matcher. Compare
 all 44 novel pages with M24.1b, including expressive pages 21–24 and page 25.
+
+### AT-TEXT-08 — Conservative paragraph LF (M24.1d)
+
+Verify local justified/left/uncertain classification, short final lines only
+in justified prose, first-line indents, additional leading, conservative word
+fit in ragged text, sparse samples, tabulated/expressive layouts, same-baseline
+fragments, title/dialogue typography and exact native mapping fallback.
+For justified text, test one-word/syllable endings, small significant deficits,
+adaptive noise tolerance and unchanged full-line page continuation. Isolate
+other font sizes/indented quotations and protect line-end dehyphenation. When
+available check the six reported prova.pdf anchors and compare per-page counts
+without treating counts as semantic ground truth.
+Check page continuation versus final paragraph LF, protection of a genuine
+boundary from dehyphenation and unchanged minimal JSON. Controlled PDFs must
+exercise indent/gap/title/dialogue/end-page cases. Real proof checks preserve
+native character order, all 55 school joins, novel page 25, and expressive
+pages 21–24. Report missed/ambiguous boundaries separately from correct ones.
+
+AT-TEXT-08 boundary-space regression: ordinary `word \nnext`, `word\nnext`
+and `word  \nnext` yield one separator; same-line double spaces remain exact.
+Protect paragraph LF and alphabetic dehyphenation, expressive indentation/tabs,
+long-dash boundaries, unsafe native-layout binding and same-baseline/backwards
+fragments. Recheck all 55 school joins and exact expressive novel pages 21–24.
 
 ## M23.2 — Highlight colors
 

@@ -100,7 +100,7 @@ On-demand text export contains exclusively {"pages":[{"page":1,"text":"..."}]}.
 Use native get_text("text", sort=False) with the existing content-only
 base_textpage, replacing line breaks with spaces while preserving internal
 spacing and all other text. Keep empty physical pages as empty strings.
-No paragraphs, ordering heuristics, geometry, IDs, hashes, diagnostics or
+No paragraph objects, ordering heuristics, geometry, IDs, hashes, diagnostics or
 batches in the exported JSON. Future review can consume pages directly and
 reuse multimodal passage/context localization. No M24.2 or API calls here.
 
@@ -110,6 +110,22 @@ alphabetic character is rejoined, consuming adjacent spaces/tabs. Inline
 hyphens, numeric/symbol boundaries and other spacing remain unchanged. No
 paragraph, dictionary, geometry or native extraction/localization change.
 A genuine compound at a line boundary is subject to the same lexical rule.
+
+M24.1d preserves only confidently classified paragraph breaks as LF in page
+text; native line continuations still flatten to spaces. A final LF means a
+confident page-final paragraph ending; page end alone never inserts LF.
+For clearly justified local text, the ending criterion has no minimum word
+count/width: use a robust right-margin dispersion tolerance, not a percentage
+of page width. Left-aligned and uncertain cases remain conservative.
+Classification uses transient local line/word layout solely to select existing
+native newline offsets, never to reconstruct or reorder text. Confirmed breaks
+prevent line-end dehyphenation. In uncertain/tabulated/expressive regions,
+prefer merging. No cross-page paragraph reconstruction or batching yet.
+
+M24.1d ordinary line joining removes redundant trailing ASCII boundary spaces
+before inserting one space. Internal native-line spacing is untouched. Existing
+layout evidence protects expressive/indented/tabulated and anomalous boundaries;
+confirmed LF trimming and M24.1c alphabetic dehyphenation remain authoritative.
 
 ### 3.1 PyMuPDF concurrency rule
 

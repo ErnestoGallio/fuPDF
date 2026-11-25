@@ -68,7 +68,7 @@ def test_native_order_spaces_unicode_empty_and_annotations(client, source):
     for index, original in enumerate(originals):
         actual = page(client, index)
         assert actual == PageText(index + 1, flattened(original))
-        assert "\n" not in actual.text and "\r" not in actual.text
+        assert "\r" not in actual.text
         assert "ANNOTATION_ONLY_SENTINEL" not in actual.text
     assert page(client, 2) == PageText(3, "")
     assert "Spazi   interni     conservati" in page(client).text
@@ -89,7 +89,7 @@ def test_exact_export_schema_and_source_unchanged(client, source, tmp_path):
     assert source.read_bytes() == before
 
 
-@pytest.mark.parametrize("payload", [{"page":1,"text":"a\nb"}, {"page":1,"text":"a\rb"},
+@pytest.mark.parametrize("payload", [{"page":1,"text":"a\rb"},
     {"page":True,"text":"ok"}, {"page":1,"text":"  "}, {"page":1,"text":"ok","hash":"extra"}])
 def test_page_validator(payload):
     with pytest.raises(ValueError):
@@ -144,6 +144,7 @@ class Document:
     def load_page(self, _): return page
 page = Page()
 module.base_textpage = lambda *args: type("TextPage", (), {})()
+module.text_break_offsets = lambda *args: (frozenset(), frozenset())
 page.text = 'a   b\\r\\nc\\rd\\ne'
 assert module.extract_page(Document(), 0).text == 'a   b c d e'
 page.text = ' \\r\\n   '
@@ -169,7 +170,8 @@ def test_real_44_page_document(tmp_path, app):
         output = tmp_path / "due-ragni-m24-1b.json"
         export_document(instance, 0, 44, str(output), protected_paths=(str(source),))
         pages = json.loads(output.read_text(encoding="utf-8"))["pages"]
-        assert pages == [{"page":i+1,"text":flattened(t)} for i,t in enumerate(originals)]
+        assert [p["page"] for p in pages] == list(range(1,45))
+        assert all("".join(p["text"].split()) == "".join(flattened(t).split()) for p,t in zip(pages,originals))
         expected = "queste astrazioni e di come in loro abbiamo riposto speranze deformi di onnicomprensività"
         assert expected in " ".join(pages[24]["text"].split())
         for index in range(20,24):

@@ -8,19 +8,56 @@ from typing import Any
 MAX_PAGE_JSON_BYTES = 64 * 1024 * 1024
 
 _LINE_BREAK = r"\r\n|[\r\n\v\f\x85\u2028\u2029]"
-_LINE_HYPHEN = re.compile(r"([^\W\d_])-[ \t]*(?:" + _LINE_BREAK + r")[ \t]*(?=([^\W\d_]))")
 
 
-def normalize_page_text(text: str) -> str:
-    """M24 only: join alphabetic line-end hyphens, then flatten line breaks.
+def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozenset(),
+                        protected_breaks: frozenset[int] = frozenset()) -> str:
+    """M24 only: protect confirmed paragraph LF, join and flatten other lines.
 
     A genuine compound broken after its hyphen is indistinguishable here.
-    The right letter is lookahead so successive broken lines can both join.
+    Every decision uses original newline offsets, even after earlier joins.
     """
-    text = _LINE_HYPHEN.sub(
-        lambda match: match[1] if match[1].isalpha() and match[2].isalpha() else match[0], text)
-    text = re.sub(_LINE_BREAK, " ", text)
-    return text if text.strip() else ""
+    if any(type(offset) is not int or not 0 <= offset < len(text) or text[offset] != "\n"
+           for offset in paragraph_breaks):
+        raise ValueError("Invalid native paragraph offset")
+    breaks = list(re.finditer(_LINE_BREAK, text))
+    lines = re.split(_LINE_BREAK, text)
+    parts = []
+    for index, boundary in enumerate(breaks):
+        left, right = lines[index], lines[index + 1]
+        if boundary.start() in paragraph_breaks:
+            parts.extend((left.rstrip(" \t"), "\n"))
+            lines[index + 1] = right.lstrip(" \t")
+            continue
+        # Keep M24.1c's alphabetic-only rule, including successive line joins.
+        trimmed_left, trimmed_right = left.rstrip(" \t"), right.lstrip(" \t")
+        if (len(trimmed_left) >= 2 and trimmed_left[-1] == "-"
+                and trimmed_left[-2].isalpha() and trimmed_right[:1].isalpha()):
+            parts.append(trimmed_left[:-1])
+            lines[index + 1] = trimmed_right
+            continue
+        # Touch only trailing ASCII spaces at an ordinary native line boundary.
+        # Leading indentation, tabs, wide expressive runs and dash-edge spacing
+        # keep the historical flattening; geometry can also protect a boundary.
+        ordinary = (boundary.start() not in protected_breaks
+                    and all(not re.search(r"^[ \t]+|\t| {3,}", line.rstrip(" "))
+                            for line in (left, right))
+                    and not trimmed_left.endswith(("—", "–"))
+                    and not trimmed_right.startswith(("—", "–")))
+        if ordinary:
+            left = left.rstrip(" ")
+        parts.extend((left, " "))
+    parts.append(lines[-1])
+    result = "".join(parts)
+    if paragraph_breaks:
+        # Preserve existing paragraph-edge trimming, including flattened blank
+        # native rows around a confirmed LF, without touching interior spacing.
+        paragraphs = result.split("\n")
+        paragraphs[0] = paragraphs[0].rstrip(" \t")
+        paragraphs[-1] = paragraphs[-1].lstrip(" \t")
+        result = "\n".join(part.strip(" \t") if 0 < i < len(paragraphs) - 1 else part
+                           for i, part in enumerate(paragraphs))
+    return result if result.strip() else ""
 
 
 def canonical_json(value: Any) -> str:
@@ -53,7 +90,7 @@ class PageText:
 
     def __post_init__(self) -> None:
         integer(self.page, 1)
-        if not isinstance(self.text, str) or "\n" in self.text or "\r" in self.text:
+        if not isinstance(self.text, str) or "\r" in self.text:
             raise ValueError("Invalid page text")
         if self.text and not self.text.strip():
             raise ValueError("Whitespace-only page must be empty")

@@ -669,3 +669,18 @@ Keep native sort=False extraction, JSON and multimodal localization unchanged.
 Target AT-TEXT-07 and relevant AT-TEXT-01..06 regressions. Audit the two local
 proofs, compounds, numeric/operator boundaries and C++ listings. Only targeted
 tests and git diff --check; no full suite, APIs, build, commit or push.
+
+## M24.1d — Conservative paragraph boundaries
+
+On a new branch from main, classify existing native line breaks with transient
+layout evidence and relative typography thresholds. Keep native sort=False,
+minimal page/text JSON and multimodal localization. Preserve confident LF,
+including terminal LF only with evidence; prefer merging ambiguous text.
+No paragraph objects, segmentation, geometric ordering, batching or M24.2.
+Target AT-TEXT-08 and relevant M24 regressions. Only targeted tests and
+ git diff --check; no full suite, APIs, build, commit or push in this phase.
+
+M24.1d refinement keeps alignment estimation conservative while removing word
+and width minima from justified endings. Use robust margin dispersion and
+local reference support. Check prova.pdf qualitatively and quantitatively,
+plus existing M24 regressions; no commit/push until the owner's next review.
