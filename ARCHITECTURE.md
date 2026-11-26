@@ -399,6 +399,59 @@ internal and deterministic. The body review projection calls existing
 build_batches and excludes note content until M25.3; unsupported textual kinds
 raise an error rather than disappearing silently. No M24 or multimodal changes.
 
+### M25.2a native note diagnostics
+
+domain.note_evidence holds immutable native lines/spans, placements and diagnostic
+candidates; domain.note_detection combines evidence without PDF/Qt imports or
+DocumentIR mutation. worker.note_evidence reuses base_textpage/EXTRACTION_FLAGS,
+canonical page bounds and character_quad on the PDF owner's main thread. A
+separate content-only TextPage with TEXT_COLLECT_VECTORS supplies thin stroked
+separator hypotheses without get_drawings(), annotation appearances or temporary
+page rotation changes. Its block numbers never replace native text block IDs.
+
+Native offsets index content-only extractText(sort=False), Unicode [start,end),
+before M24 normalization. Require equality against RAWDICT lines joined by LF;
+on mismatch all native offsets on that page are unavailable. Per-line layout
+offsets, geometry completeness and the mapping warning remain separate. Expanded
+multi-code-point glyphs do not imply exact individual character geometry.
+Reference insertion boundaries and full visible-marker ranges are distinct.
+
+experiments.m25_note_detection owns one read-only PDF in a standalone offline
+process, outside the desktop app; it introduces no worker pool, IPC or new app
+operation. It rejects protected PDFs and input/output aliases. Diagnostics keep
+native line/candidate order; geometry tests adjacency and lanes without sorting
+reading order. Chapter and paragraph boundaries remain diagnostic hypotheses.
+M24 extraction/paragraphs/batches and DocumentIR serialization remain unchanged.
+
+M25.2a.1 adds pure domain.note_content, called by the existing detector while
+grouping lines and before reference filtering/linking. Raised editorial markers
+or independent body markers take precedence over internal numbering. Author
+initials, quoted/list numbering and wrapped legal identifiers need contextual
+and typographic support before they become content continuations.
+Next-page segments require an unfinished final tail, an editorial start cue,
+compatible font/size/lane, an isolated small-text foot area and exclusive native
+line ownership. Initial page body text and new unowned labels are not continuations.
+Ambiguous ownership is recorded separately without assigning the text.
+
+NoteCandidate.content remains a flat ordered tuple of native placements, while
+segments partitions those placements by physical page with explicit provenance.
+No separate persistent text store is introduced. logical_id follows note-start
+order and does not encode page number; its stability is for an immutable extraction,
+not persistent identity across inserted/deleted notes. id retains the legacy
+source locator for existing diagnostics and links. Schema 2 is the explicit default;
+the CLI --schema-version 1 projects the prior field shape. Content-integrity
+states bounded/potentially_partial/undetermined never change note/link certainty.
+This is not M24 separation, DocumentIR population or a Unicode repair.
+
+M25.2a.2 adds pure domain.note_links after reconstruction and filtering of
+references owned by notes. It refines evidence/status only, then links all
+plausible targets without consuming notes one-to-one. Competing targets remain
+ambiguous. Endnotes retain native-order/scope constraints; same-page footnotes
+use above-note and overlapping-lane evidence. A mismatching inferred chapter
+scope is diagnostic, not a veto, because headings can occur late in the native
+stream. No geometry sorting is introduced. Borrowed context identifies at most
+two adjacent unowned native lines; no paragraph or content reconstruction changes.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

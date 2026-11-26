@@ -711,3 +711,57 @@ AT-IR-01..04 and local M24 regressions. No M24 rewrite, UI, DOCX, AI, annotation
 or multimodal pipeline changes. No dependency/full suite/build/API/commit/push.
 M25.2 must address native evidence and note/reference recognition separately;
 note inclusion in review batches is deferred to M25.3. Neither is started here.
+
+## M25.2a — Structural note candidate diagnostics
+
+Start from consolidated M25.1 main 230563e on codex/m25-2a-note-detection.
+Reuse content-only native extraction and typography in a worker adapter; keep
+the deterministic detector in a pure domain. Export offline JSON hypotheses
+for footnotes/endnotes/references with exact source contracts, independent
+identification/link states, duplicate-label handling and explicit ambiguities.
+Target AT-NOTE-01..05 and necessary local M24/M25.1 regressions. Generate
+controlled PDFs plus diagnostics and inspect available local real PDFs without
+copying them. Keep M24, DocumentIR, multimodal review and annotations unchanged.
+Only targeted tests and git diff --check; no full suite/build/API/commit/push.
+Describe M25.2b separation, offset ledger and IR population alternatives in the
+report only. Do not start M25.2b or M25.3.
+
+## M25.2a.1 — Note integrity, boundaries and continuity
+
+On the existing unmerged codex/m25-2a-note-detection branch, extend the current
+detector with contextual note content reconstruction, multiparagraph/list
+hypotheses and conservative physical continuation under one logical identity.
+Expose independent content integrity and explicitly managed diagnostic versions.
+Target AT-NCONT-01..05 and the original 29 fixtures. Preserve the sealed real
+ground truth and baseline; recheck all 264 pages plus a predetermined additional
+visual sample. No M24/DocumentIR/multimodal/Unicode repair, new dependencies,
+full suite/build/release/commit/merge/push or next milestone. Deliver
+M25_2A_1_REPORT.md and propose M25.2a.2 only; do not start it or M25.2b.
+
+## M25.2a.2 — Reliable editorial note recognition and reference links
+
+Explicitly requested follow-up on codex/m25-2a-note-detection. Target
+AT-NLINK-01..04: convergent numeric/date/legal markers, bibliographic-note
+certainty, short native context and conservative repeated/ambiguous links.
+Freeze M25.2a.1 content reconstruction, M24, DocumentIR and multimodal review.
+Preserve the original GT as development regression; select/annotate other local
+editorial pages before predictions and reserve final unused cases. Keep all
+45 prior fixtures and add at least twelve controlled cases. Deliver
+M25_2A_2_REPORT.md; targeted tests/diff check only. No full suite, build, release,
+commit, merge, push, branch consolidation or M25.2b without a new explicit task.
+
+## M25.2a — Authorized consolidation
+
+The separate consolidation task of 2026-11-26 authorizes committing M25.2a,
+M25.2a.1 and M25.2a.2, integrating into main (prefer fast-forward), and an ordinary
+push to origin after targeted checks and explicit file-list verification.
+Preserve the four milestone/validation reports; exclude real PDFs, ground truth,
+temporary diagnostics, renders and laboratory artifacts. No full suite, build,
+release, tag or M25.2b. Stop on nontrivial divergence/conflicts.
+
+Consolidation changes no activation policy: deterministic offline diagnostics
+only, no automatic M24 note exclusion, DocumentIR population, AI/multimodal
+integration, annotation mutation or DOCX conversion. The 20/20 result concerns
+the development sample, not universal reliability. Residual false candidates,
+unresolved links and Unicode/geometric limits remain documented in M25_2A_2_REPORT.md;
+recognizable candidates are hypotheses, never automatically certain notes.

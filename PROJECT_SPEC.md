@@ -154,6 +154,41 @@ footnote/endnote kind and document/section scope are independent of page number.
 Versioned deterministic diagnostics and offline tooling only: no DOCX export,
 AI integration, annotation/localization change or multimodal pipeline change.
 
+### M25.2a native note candidate diagnostics (offline only)
+
+Recognize deterministic hypotheses for footnotes, endnote sections and visible
+references from native content-only PDF text, relative typography, local lanes,
+separators and context. No single cue establishes a certain note or link.
+Preserve native order and original text; note identification and reference-link
+certainty are independent. Record the reference boundary separately from its
+visible-label Unicode range. Repeated labels, multiple references, missing
+references, math exponents and bibliographic/list/footer conflicts remain explicit.
+Export versioned offline JSON with physical pages, native placements, evidence
+and recognizable/ambiguous/unresolved states. Missing exact native text binding
+must be declared, never reverse-inferred from M24. Keep M24 JSON, normalization,
+paragraph reconstruction, batching, DocumentIR and multimodal review unchanged.
+No AI/OCR/DOCX, annotations, UI, dependencies or automatic note population.
+M25.2b separation/offset mapping/IR population is a proposal only, not implemented.
+
+M25.2a.1 extends only note-content reconstruction: contextual internal labels,
+paragraph/list hypotheses, ordered physical segments under one page-independent
+logical ID and conservative next-page ownership. Identification, links and
+content integrity are independent. Integrity distinguishes supported delimitation,
+potentially partial content and undetermined completeness, without claiming
+absolute completeness from absence of anomalies. Diagnostic schema 2 exposes
+these facts; explicit schema 1 projection retains the legacy field shape.
+M24, DocumentIR, multimodal review and Unicode extraction remain unchanged.
+
+M25.2a.2 refines only deterministic note/reference certainty after content
+ownership is fixed. Raised numeric citations require convergent typographic,
+prose/date/legal and compatible-note evidence; mathematical context remains a
+veto. Bibliographic content alone does not veto a supported editorial footnote.
+Adjacent native lines may supply context without changing reading order or M24.
+Identification, link certainty and integrity stay independent. Preserve schema 2,
+native ranges, M25.2a.1 content, and the sealed development ground truth; validate
+separately on preselected local editorial pages. No M25.2b. Separately authorized
+consolidation into main preserves this exclusively diagnostic scope.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

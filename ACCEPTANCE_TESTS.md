@@ -1093,6 +1093,72 @@ IDs under repeat runs/batch thresholds, input field order and JSON whitespace.
 Protect input/output aliases, explicitly omit unknown native links/geometry and
 unrecorded transformations. No API/build/full suite; targeted local checks only.
 
+## M25.2a — Native note candidate diagnostics
+
+AT-NOTE-01: controlled PDFs for one/two footnotes, multiline/multiparagraph
+content, midpage notes without separators, columns in reversed native order,
+numeric/letter/Roman/symbol labels and no-note/page-number/caption controls.
+Never reconstruct reading order geometrically or use a fixed bottom band.
+
+AT-NOTE-02: native superscript and Unicode superscript references; separate
+insertion boundary and exact visible-label Unicode range; repeated references,
+same labels with independent IDs, ambiguous links and notes without references.
+Do not link mathematical exponents merely because their label matches a note.
+
+AT-NOTE-03: chapter/document endnote sections with progressive/restarted
+numbering and chapter scope hypotheses; repeated unscoped labels stay ambiguous.
+A notes title alone is ambiguous; bibliographic/list/footer conflicts are recorded.
+
+AT-NOTE-04: deterministic versioned offline JSON with source text, physical
+pages, font/baseline facts, canonical placements, evidence and separate note/link
+states. Test exact binding and adapter mismatch fallback, partial geometry,
+0/90/180/270 rotation plus CropBox, source and alias protection, domain imports.
+
+AT-NOTE-05: preserve native PDF objects, rotations, clean state, annotations and
+M24 results before/after evidence collection. Run local AT-TEXT-03/04/07/08/09
+and AT-IR-01..04 regressions. Inspect available real PDFs without repository
+copies; report false positives and lack of real positive ground truth separately
+from synthetic success. No full suite/build/API/commit/push for this milestone.
+
+### M25.2a.1 — Note content reconstruction
+
+AT-NCONT-01: author initials, internal article/list numbering and wrapped legal
+numbers stay in the current note only with contextual/typographic support;
+authentic consecutive raised or independently marked notes remain distinct.
+AT-NCONT-02: paragraph/list boundaries without extra leading, native block
+changes and page breaks preserve ordered text and exact source ranges.
+AT-NCONT-03: one/two/three-page segments, continuation before a new note,
+top-page body, small body quotations, unresolved native mapping and multiple
+possible owners. Never assign one native line to two notes or guess ownership.
+AT-NCONT-04: independent content integrity, page-independent logical IDs,
+version-2 diagnostics and explicit version-1 projection; no anomaly is not proof
+of completeness. Preserve source text, geometry and existing link semantics.
+AT-NCONT-05: unchanged sealed real GT, full 264-page before/after comparison,
+20 annotated notes and predetermined additional pages. Recover notes 53/56/74
+without false mergers; inspect every removed start/new physical attachment.
+Keep the 29 original fixtures and run only necessary local regressions.
+
+### M25.2a.2 — Editorial identification and links
+
+AT-NLINK-01: raised markers after years and legal identifiers require typography,
+prose/date/legal cues and a supported target. Genuine powers, ordinary numbers,
+orphan superscripts and matching labels alone must not gain recognizable links.
+AT-NLINK-02: bibliographic footnotes can be recognized from independent editorial
+evidence; autonomous bibliographies/lists remain distinct. Repeated chapters,
+late native headings, duplicate destinations and multiple references preserve
+scope hypotheses, ambiguity and non-one-to-one association.
+AT-NLINK-03: short contexts borrow only adjacent compatible unowned native lines;
+disconnected contexts remain uncertain. Note/link states never use integrity as
+promotion evidence. Preserve schema 2 and exact marker ranges/insertion offsets.
+AT-NLINK-04: original 18-page GT is development regression: preserve 20 complete
+notes, zero false starts/wrong links and existing authentic markers. Compare
+before/after separately from preselected, independently annotated local sources;
+freeze rules before final reserved cases and report raw/recognizable false
+positives separately. Preserve all 45 prior fixtures, content/segments/integrity,
+exclusive line ownership and M24/IR regressions. Targeted tests and diff check
+only; no full suite/build/release or M25.2b. Consolidation requires a separate
+explicit user task and preserves the diagnostic-only scope.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette
