@@ -4,6 +4,11 @@ from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..domain.normalization_ledger import NormalizationLedger
+    from ..domain.projected_boundaries import NativeM24Context
 
 from ..domain.structured_text import (ExtractionIdentity, PageText, MAX_PAGE_JSON_BYTES,
                                       canonical_json, integer, normalize_page_text)
@@ -13,7 +18,8 @@ from .text_service import MAX_PATHOLOGICAL_PAGE_CHARACTERS, WorkerTextService
 from .paragraph_evidence import text_break_offsets
 
 
-def extract_page(document, page_index: int) -> PageText:
+def extract_page(document, page_index: int, *, ledger: "NormalizationLedger | None" = None,
+                 capture: "list[NativeM24Context] | None" = None) -> PageText:
     integer(page_index)
     if page_index >= document.page_count:
         raise ValueError("Page outside document")
@@ -24,9 +30,27 @@ def extract_page(document, page_index: int) -> PageText:
     text = page.get_text("text", textpage=textpage, sort=False)
     if len(text) > MAX_PATHOLOGICAL_PAGE_CHARACTERS:
         raise ReviewError("TEXT_PAGE_TOO_LARGE", "Pagina troppo grande per l’esportazione testuale.")
-    paragraphs, protected = text_break_offsets(textpage, text)
+    trace = None
+    if ledger is None and capture is None:
+        paragraphs, protected = text_break_offsets(textpage, text)
+    else:
+        from ..domain.normalization_ledger import NativeTextSource
+        binding = []
+        paragraphs, protected = text_break_offsets(textpage, text, binding=binding)
+        # Explicitly verify the native source contract shared with M25.2b.1;
+        # the same PDF engine alone is not evidence of equal offset domains.
+        exact = text == textpage.extractText(sort=False)
+        source = NativeTextSource(page_index+1,text,tuple(binding),
+            layout_warning="native_line_binding_unavailable" if text and not binding else None) if exact else None
+        if capture is not None:
+            from ..domain.projected_boundaries import NativeM24Context
+            if source is None or source.layout_warning:
+                raise ValueError("Native M24 context cannot be bound exactly")
+            capture.append(NativeM24Context(source,paragraphs,protected))
+        if ledger is not None:
+            trace = ledger.page_trace(page_index+1,text,native=source,unresolved="native_text_contract_mismatch")
     return PageText(page_index + 1, normalize_page_text(text, paragraph_breaks=paragraphs,
-                                                     protected_breaks=protected))
+                                                     protected_breaks=protected,trace=trace))
 
 
 def export_page(service: WorkerTextService, revision: int, payload: dict) -> dict:

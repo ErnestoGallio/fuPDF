@@ -1,22 +1,32 @@
 """Map transient native-layout evidence onto existing plain-text newlines."""
 
 from statistics import median
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..domain.normalization_ledger import NativeLineOrigin
 
 from ..domain.paragraph_breaks import LineEvidence, classify_breaks, reliable
 
 
-def text_break_offsets(textpage, native_text: str) -> tuple[frozenset[int], frozenset[int]]:
+def text_break_offsets(textpage, native_text: str, *, binding: "list[NativeLineOrigin] | None" = None
+                       ) -> tuple[frozenset[int], frozenset[int]]:
     """Return paragraph LF and boundaries unsafe for ordinary space joining."""
     words = {(word[5], word[6]): word for word in textpage.extractWORDS() if word[7] == 0}
     evidence = []
     parts = []
     cursor = 0
+    if binding:
+        raise ValueError("Native line binding must initially be empty")
     for block_index, block in enumerate(textpage.extractDICT(sort=False)["blocks"]):
         if block.get("type") != 0:
             continue
         for line_index, line in enumerate(block["lines"]):
             text = "".join(span["text"] for span in line["spans"])
             end = cursor + len(text)
+            if binding is not None:
+                from ..domain.normalization_ledger import NativeLineOrigin
+                binding.append(NativeLineOrigin(block.get("number",block_index),line_index,cursor,end))
             parts.append(text + "\n")
             sizes = [span["size"] for span in line["spans"] if span["text"].strip()]
             size = median(sizes) if sizes else 0
@@ -30,6 +40,8 @@ def text_break_offsets(textpage, native_text: str) -> tuple[frozenset[int], froz
     # A mismatch cannot safely locate the line breaks: keep native text intact
     # and fall back to the previous M24 flattening, never search/reorder it.
     if "".join(parts) != native_text:
+        if binding is not None:
+            binding.clear()
         # No exact geometry binding: retain the previous flattening everywhere.
         return frozenset(), frozenset(i for i, char in enumerate(native_text) if char == "\n")
     # Empty layout rows guard their own neighbours, not otherwise ordinary

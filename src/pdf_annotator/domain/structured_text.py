@@ -4,6 +4,10 @@ from dataclasses import asdict, dataclass
 import json
 import re
 from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .normalization_trace import PageNormalizationTrace
 
 MAX_PAGE_JSON_BYTES = 64 * 1024 * 1024
 
@@ -11,7 +15,8 @@ _LINE_BREAK = r"\r\n|[\r\n\v\f\x85\u2028\u2029]"
 
 
 def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozenset(),
-                        protected_breaks: frozenset[int] = frozenset()) -> str:
+                        protected_breaks: frozenset[int] = frozenset(),
+                        trace: "PageNormalizationTrace | None" = None) -> str:
     """M24 only: protect confirmed paragraph LF, join and flatten other lines.
 
     A genuine compound broken after its hyphen is indistinguishable here.
@@ -23,17 +28,26 @@ def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozens
     breaks = list(re.finditer(_LINE_BREAK, text))
     lines = re.split(_LINE_BREAK, text)
     parts = []
+    if trace is not None:
+        trace.begin(text,tuple((b.start(),b.end()) for b in breaks))
     for index, boundary in enumerate(breaks):
         left, right = lines[index], lines[index + 1]
         if boundary.start() in paragraph_breaks:
-            parts.extend((left.rstrip(" \t"), "\n"))
-            lines[index + 1] = right.lstrip(" \t")
+            kept, following = left.rstrip(" \t"), right.lstrip(" \t")
+            parts.extend((kept, "\n"))
+            if trace is not None:
+                trace.line(index,kept,(boundary.start(),boundary.end()),len(right)-len(following),
+                           "keep","confirmed_boundary_whitespace_removed")
+            lines[index + 1] = following
             continue
         # Keep M24.1c's alphabetic-only rule, including successive line joins.
         trimmed_left, trimmed_right = left.rstrip(" \t"), right.lstrip(" \t")
         if (len(trimmed_left) >= 2 and trimmed_left[-1] == "-"
                 and trimmed_left[-2].isalpha() and trimmed_right[:1].isalpha()):
             parts.append(trimmed_left[:-1])
+            if trace is not None:
+                trace.line(index,trimmed_left[:-1],(boundary.start(),boundary.end()),len(right)-len(trimmed_right),
+                           "drop","hyphen_and_boundary_whitespace_removed")
             lines[index + 1] = trimmed_right
             continue
         # Touch only trailing ASCII spaces at an ordinary native line boundary.
@@ -47,17 +61,41 @@ def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozens
         if ordinary:
             left = left.rstrip(" ")
         parts.extend((left, " "))
+        if trace is not None:
+            trace.line(index,left,(boundary.start(),boundary.end()),0,"space","ordinary_trailing_space_removed")
     parts.append(lines[-1])
     result = "".join(parts)
+    if trace is not None:
+        trace.end_lines(lines[-1],result)
     if paragraph_breaks:
         # Preserve existing paragraph-edge trimming, including flattened blank
         # native rows around a confirmed LF, without touching interior spacing.
         paragraphs = result.split("\n")
-        paragraphs[0] = paragraphs[0].rstrip(" \t")
-        paragraphs[-1] = paragraphs[-1].lstrip(" \t")
-        result = "\n".join(part.strip(" \t") if 0 < i < len(paragraphs) - 1 else part
-                           for i, part in enumerate(paragraphs))
-    return result if result.strip() else ""
+        if trace is not None:
+            trace.begin_cleanup()
+        cleaned = []
+        for i, original in enumerate(paragraphs):
+            part, left_trim = original, 0
+            if i == 0:
+                part = part.rstrip(" \t")
+            if i == len(paragraphs)-1:
+                following = part.lstrip(" \t")
+                left_trim = len(part)-len(following)
+                part = following
+            if 0 < i < len(paragraphs)-1:
+                if trace is not None:
+                    left_trim = len(part)-len(part.lstrip(" \t"))
+                part = part.strip(" \t")
+            cleaned.append(part)
+            if trace is not None:
+                trace.cleanup_part(len(original),left_trim,part,i < len(paragraphs)-1)
+        result = "\n".join(cleaned)
+        if trace is not None:
+            trace.end_cleanup(result)
+    output = result if result.strip() else ""
+    if trace is not None:
+        trace.finish(result,output)
+    return output
 
 
 def canonical_json(value: Any) -> str:

@@ -9,6 +9,7 @@ Status = Literal["recognizable", "ambiguous", "unresolved"]
 Box = tuple[float, float, float, float]
 Quad = tuple[tuple[float, float], ...]
 TEXT_SOURCE = "content-only-text-sort-false-unicode-v1"
+ALGORITHM_VERSION = "m25.2b.4a-editorial-delimitation-v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,7 +153,7 @@ class NoteDiagnostics:
                 for field in ("logical_id", "segments", "content_integrity", "integrity_evidence", "internal_list_items"):
                     del note[field]
         payload = {
-            "schema_version": schema_version, "algorithm": "m25.2a.2-editorial-evidence-v1",
+            "schema_version": schema_version, "algorithm": ALGORITHM_VERSION,
             "text_source": TEXT_SOURCE,
             "offset_contract": "Unicode [start,end); native page text before M24 normalization; no M24 mapping",
             "coordinate_contract": "unrotated PyMuPDF page points",

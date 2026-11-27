@@ -765,3 +765,78 @@ integration, annotation mutation or DOCX conversion. The 20/20 result concerns
 the development sample, not universal reliability. Residual false candidates,
 unresolved links and Unicode/geometric limits remain documented in M25_2A_2_REPORT.md;
 recognizable candidates are hypotheses, never automatically certain notes.
+
+## M25.2b.1 — Non-destructive native note projection
+
+Explicit task on codex/m25-2b1-note-projection from clean updated main 1518c9d.
+Target AT-NPROJ-01..06: pure original/structured views over existing native DTOs,
+conservative order-independent admission, exclusive ranges, semantic markers
+kept in the residual and formally checked exact reconstruction. Versioned
+offline diagnostic only. Recheck the 63 old fixtures and sealed real documents,
+including 53/56/74, the p172 false start, figures, partial/unresolved notes and
+negative pages. Preserve M24, DocumentIR, AI/multimodal behavior and source PDFs.
+Deliver M25_2B_1_REPORT.md with the future native-to-normalized ledger contract
+only; do not implement it. No app activation, M25.2b.2/.3, full suite, build,
+release, new dependency, commit, merge or push. Run targeted local tests/diff check.
+
+## M25.2b.2a — M24 normalization ledger and native provenance
+
+Continue on codex/m25-2b1-note-projection, preserving uncommitted M25.2b.1.
+Target AT-NLEDGER-01..06: seal pre-change baseline; instrument actual M24.1d/
+M24.2 transformations with optional compact interval relations and a formal
+validator. Default and enabled outputs/DTOs/batches must match the baseline.
+Verify the native offset contract explicitly, compose provenance to real M24
+paragraph IDs, and keep batches sharing those paragraphs. Distinguish unknown
+native history, synthetic insertions, deletions and reconstruction exclusions.
+Measure activation cost and retain small explicit diagnostics only. Check local
+M24 proofs including available prova.pdf, DocumentIR and M25.2b.1 regressions.
+Deliver M25_2B_2A_REPORT.md with the proposed next-stage contract only. No
+admission-policy change, note exclusion, IR note population, AI/UI/annotation
+change, new normalization rule, M25.2b.2b/.3, full suite/build/release/commit/merge/push.
+
+## M25.2b.2b — Explicit M24 reconstruction with non-destructive note separation
+
+Continue on codex/m25-2b1-note-projection and preserve both uncommitted stages.
+Target AT-NSEP-01..06: seal ordinary baselines, verify native source contracts,
+select B1 residual ownership before existing normalization, preserve rejected
+candidates/references, and record structural boundary/separator policy in a
+complete ledger. Reuse M24 reconstruction/batching; prove native note/body
+disjointness, complete accounting and exact reference positions where possible.
+Conservatively split uncertain new adjacencies; preserve supported multipage
+body flow and logical note segments. Supply compact explicit offline diagnostics,
+20+ integration cases, full development and available real corpus regressions,
+ordinary M24/IR comparison and separate time/memory measurements.
+Deliver M25_2B_2B_REPORT.md with a proposed M25.2b.3 contract only. No default
+activation, admission-policy change, IR note population, AI/UI/annotation change,
+Unicode repair, new dependency, full suite/build/release/commit/merge/push.
+
+## M25.2b.3 — Notes and references in explicit editorial DocumentIR
+
+Continue on codex/m25-2b1-note-projection, preserving all uncommitted B1/B2a/B2b.
+Target AT-NIR-01..06: seal ordinary IR baseline, inspect/reuse M25.1 contracts,
+choose a compatible explicit wrapper/extension, bind extraction identity and
+projected provenance, and populate actual body, admitted logical notes and
+references. Preserve existing note paragraphs/lists/segments, excluded candidates,
+uncertainties and independent physical/logical order. Validate reciprocal links
+without forcing unknown positions or certifying automatic decisions.
+Add versioned compact offline diagnostics, synthetic cases, five full-document
+regressions, a preselected visual paragraph assessment and incremental IR resource
+measurements. Deliver M25_2B_3_REPORT.md, assessing remaining quality/maturity for
+later consolidation. No recognizer/admission/boundary/M24 changes, automatic app/
+AI/multimodal/UI/IPC activation, PDF mutation, DOCX, general optimization, new
+dependency, full suite/build/release/commit/merge/push. Do not consolidate.
+
+## M25.2b.4a — Reliable note delimitation and editorial completeness
+
+Continue on the same branch and preserve uncommitted B1/B2a/B2b/B3. Target
+AT-NBOUND-01..06: diagnose truncated notes 20/27 at their native recognition/
+grouping source; seal baselines/new manual GT and separate frozen final controls.
+Refine only responsible note boundaries using convergent generic evidence,
+preserve genuine starts/body ownership and mark unresolved editorial tails
+conservatively. Propagate through existing projection/ledger/editorial IR with
+versioned evidence/policy and explicit line-level diagnostics. Recheck GT20,
+53/56/74/150, false a, essays/technical negatives and all pertinent prior tests.
+Report changed admission counts, actual completion, independent controls and
+remaining limits in M25_2B_4A_REPORT.md. No general M24/caption/paragraph repair,
+automatic app/AI/multimodal/UI/IPC activation, PDF mutation, DOCX, new dependency,
+full suite/build/release/commit/merge/push or consolidation. Do not start B4b.

@@ -168,7 +168,8 @@ and recognizable/ambiguous/unresolved states. Missing exact native text binding
 must be declared, never reverse-inferred from M24. Keep M24 JSON, normalization,
 paragraph reconstruction, batching, DocumentIR and multimodal review unchanged.
 No AI/OCR/DOCX, annotations, UI, dependencies or automatic note population.
-M25.2b separation/offset mapping/IR population is a proposal only, not implemented.
+Functional M25.2b separation/offset mapping/IR population remains deferred beyond
+the explicitly scoped non-destructive projection below.
 
 M25.2a.1 extends only note-content reconstruction: contextual internal labels,
 paragraph/list hypotheses, ordered physical segments under one page-independent
@@ -186,8 +187,143 @@ veto. Bibliographic content alone does not veto a supported editorial footnote.
 Adjacent native lines may supply context without changing reading order or M24.
 Identification, link certainty and integrity stay independent. Preserve schema 2,
 native ranges, M25.2a.1 content, and the sealed development ground truth; validate
-separately on preselected local editorial pages. No M25.2b. Separately authorized
+separately on preselected local editorial pages. Further phases require their own
+explicit scope. Separately authorized
 consolidation into main preserves this exclusively diagnostic scope.
+
+### M25.2b.1 non-destructive native note projection (offline only)
+
+A pure domain component projects existing PageEvidence and NoteDiagnostics into
+linked original and structured views. Preserve native Unicode code points,
+line provenance, available geometry and physical segment identity. Partition
+each native page into residual and admitted-note intervals, without normalizing,
+deleting or duplicating characters. Residual means unclassified remaining text,
+not necessarily body prose. Semantic reference markers stay residual and add
+no textual copy. Only verified whole line text, including initial note labels
+and internal spaces, may belong to a note; external separators/LF/CRLF stay residual.
+
+Admission requires recognizable identification, bounded content with delimitation
+evidence, exact native provenance, coherent segments and independently supported
+editorial start, recognizable unambiguous consistent links, and no contradictory
+claims. Reject all overlapping claimants regardless of candidate order/confidence.
+Insufficient candidates stay unresolved with reasons and their text remains
+residual. Admission is still a reversible hypothesis, never universal certainty.
+Check complete exclusive coverage and exact native reconstruction; detect
+invalid mappings rather than repairing them. Export a separate version-1
+projection diagnostic, with source text once and range-based structured views.
+
+No app activation, M24 behavior/normalization change, DocumentIR contract change,
+AI/multimodal integration, PDF text/annotation mutation, DOCX, OCR or Unicode
+repair. Native offsets cannot index normalized M24 strings. The future M25.2b.2
+transformation ledger is documented only; neither M25.2b.2 nor M25.2b.3 starts here.
+
+### M25.2b.2a optional normalization ledger
+
+An explicitly supplied caller-owned ledger records the existing M24.1d and
+M24.2 transformations at their execution points. The default remains disabled.
+There is one normalization/reconstruction algorithm: enabling tracing preserves
+page text, paragraphs, IDs, portions, synthetic offsets, batches and existing
+DTO/JSON contracts exactly. Existing app/export/review callers do not enable it.
+
+Named text units and compact Unicode code-point [start,end) relations record
+copies, general replacements, native deletions, synthetic insertions with
+boundary context, and structural reconstruction exclusions separately. The
+stage graph composes provenance through successive transformations, retaining
+deletions without pretending every output character has one native source.
+Native offsets index content-only sort=False page text, never normalized M24
+strings. Verify extraction/layout binding explicitly; unavailable native or
+block/line provenance stays unresolved. Normalized JSON alone has no native
+history. Coverage applies to processed input units, not all PDF content.
+
+The ledger retains root strings by reference and intermediate lengths/hashes,
+not a text copy per stage or character objects. Validation replays operations,
+checks exact stage coverage/native bindings/composition and can compare against
+ordinary M24 outputs. Diagnostic summary generation is explicit, content-free
+and versioned. No automatic full JSON dump or propagation into DocumentIR.
+Preserve M25.2b.1 policy, PDF annotations, UI and multimodal/AI review. Do not
+apply note exclusions, populate IR notes, repair Unicode, start M25.2b.2b/.3,
+or add a new normalization rule.
+
+### M25.2b.2b explicit experimental body reconstruction
+
+The separately authorized offline adapter selects residual native intervals
+before the existing M24 normalizer, using the unchanged M25.2b.1 admission
+policy and exact M25/M24 native-contract binding. It retains the original
+projection, admitted/excluded decisions, logical multipage notes and semantic
+references. Excluded candidates remain input to normalization; residual still
+means unclassified text. The ordinary M24 route stays the default and preserves
+its texts, offsets, paragraph identities, batches and DocumentIR diagnostics.
+
+Normalize each selected page once with original M24 boundary context transferred
+by exact interval relations. Note exclusions are explicit structural barriers:
+internal gaps split, supported page-edge continuations may carry, uncertain
+new adjacencies split conservatively with reasons. Reuse native separators when
+possible; account for unused separators separately from note ownership and
+normalization deletions. Synthetic separators have context and no native source.
+The ledger must replay the actual output, account for every native character,
+prove admitted-note/body disjointness and preserve excluded candidates. Contract
+or provenance inconsistencies stop the experimental reconstruction explicitly.
+
+References retain native text/ranges, original link status and exact normalized
+positions only where uniquely supported by composed provenance. Provide an
+explicit versioned compact offline diagnostic and measure its separate resource
+cost. No automatic app/IPC/review activation, IR note population, UI/PDF/annotation
+change, Unicode repair or new dependency. M25.2b.3 remains a proposed contract
+only; no full suite, build, release, commit, merge or push in this task.
+
+### M25.2b.3 explicit editorial DocumentIR integration
+
+The separately authorized offline adapter consumes a validated B2b projected
+reconstruction without reading PDF data, recognizing notes, normalizing text,
+reconstructing paragraphs or finding reference strings again. An extraction-local
+wrapper reuses DocumentIR schema 1 blocks, notes, references and provenance while
+retaining the original B2b objects, original decisions/segments and exact ledger
+relations. Ordinary DTOs, serializers, M24 batches and AI review stay unchanged.
+
+Bind the result to an explicit document/generation/revision identity, physical
+page/native text hashes and a fingerprint of the completed projected result and
+ledger. Optional PDF-byte hashes are caller evidence, not independently verified
+by the domain adapter. Detect mixed results or post-binding ledger mutation.
+Import actual body paragraphs by reference with separate projected block IDs.
+Note reading views slice existing M25 text at its recognized paragraph starts;
+they introduce no new normalization and never imply normalized-page provenance.
+Preserve native fragments, logical multipage notes, list indices and uncertainty.
+
+Keep note blocks outside body reading order. Usable automatic links require a
+verified native and normalized reference, recognizable unique link, admitted
+destination and reciprocal reliable evidence. They remain uncertain deterministic
+hypotheses, never human-confirmed. Excluded candidates remain diagnostics and
+residual input; references without verified body positions stay in the wrapper
+without invented core offsets. Validate the enriched graph in addition to B1/B2b.
+Provide separate versioned compact offline diagnostics, real regressions,
+preselected visual paragraph review and incremental resource measurements.
+No admission/boundary policy change, default app/IPC/UI/AI activation, PDF mutation,
+DOCX, general optimization, full suite, build, release, commit, merge or push.
+
+### M25.2b.4a conservative editorial note delimitation
+
+The separately authorized refinement corrects incomplete M25 content boundaries
+before B1/B2b/IR, without a second reconstruction or any M24 paragraph policy
+change. A raw label-looking candidate is not sufficient evidence of a new
+editorial note. Preserve independently supported new markers and body text;
+recover internal bibliographic continuations only from converging native text,
+label typography, font/size/lane and adjacency evidence. No corpus/page/note-number
+exceptions, geometry sorting, source rewriting or automatic competitor promotion.
+
+Keep bounded as supported formal delimitation, not editorial certification.
+Record possible_editorial_tail_unresolved when compatible residual or weakly
+claimed following text leaves an editorial tail uncertain. B1 must explicitly
+reject that evidence even on an otherwise bounded candidate. Excluded content
+stays wholly residual. Version algorithm/policy facts without breaking diagnostic
+schemas 1/2; preserve exclusive native ownership and extraction-local identity.
+
+Seal pre-change baselines, add separate manual development GT for known defects,
+and freeze positive/negative real controls before final evaluation. Preserve all
+older GT. Verify the complete detector/projection/ledger/editorial-IR route and
+ordinary M24/IR compatibility. Export optional line-level ownership/boundary
+diagnostics. No caption-fusion repairs, AI/multimodal/app/UI/IPC/PDF changes,
+DOCX, new dependency, full suite, build, release, commit, merge or push.
+Do not start M25.2b.4b or consolidate.
 
 ### 3.1 PyMuPDF concurrency rule
 

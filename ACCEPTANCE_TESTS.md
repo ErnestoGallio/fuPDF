@@ -1159,6 +1159,154 @@ exclusive line ownership and M24/IR regressions. Targeted tests and diff check
 only; no full suite/build/release or M25.2b. Consolidation requires a separate
 explicit user task and preserves the diagnostic-only scope.
 
+### M25.2b.1 — Non-destructive native projection
+
+AT-NPROJ-01: original source/DTOs preserved, residual explicitly unclassified,
+note segments and semantic reference markers retain native page/range identity.
+References stay residual without contributing another textual copy.
+AT-NPROJ-02: admission requires supported editorial start, recognizable unique
+links, bounded/delimited content, labels/backlinks/positions and valid provenance.
+Recognizable plus bounded alone is insufficient; partial/unresolved candidates
+remain residual. No page-specific exception for the known false start on p172.
+AT-NPROJ-03: complete ordered exclusive Unicode [start,end) partition per page;
+exact reconstruction, length conservation, U+FFFD/combining/astral characters,
+spaces and LF/CRLF conserved. Noncontinuous/multipage fragments retain segments.
+AT-NPROJ-04: reject all overlapping/disputed owners independently of candidate
+order, including ambiguous claimants and reference-marker/continuation claims.
+Detect invalid provenance, holes, overlaps, unknown owners and inconsistent
+segments without silent repair; duplicate identities are explicit input errors.
+AT-NPROJ-05: separate deterministic projection schema 1, source text stored once,
+range-based views with decisions/reasons/conflicts/coverage. Repeated runs and
+candidate permutations agree. Preserve old note diagnostic schemas 1 and 2.
+AT-NPROJ-06: synthetic simple/multiple/multiparagraph/two-/three-page notes,
+continuation before new note, multiple references, ambiguous/partial/orphan
+notes, invalid provenance/overlaps, no-note pages and reordered candidates.
+Recheck existing 63 fixtures and sealed real GT: notes 53/56/74, p172 false start,
+figures/unresolved notes and negative pages, exact coverage/source preservation.
+Run only targeted M24/IR/note regressions and git diff --check. No full suite,
+build/release/commit/merge/push, app activation, ledger or M25.2b.2/.3.
+
+### M25.2b.2a — Optional M24 normalization provenance
+
+AT-NLEDGER-01: record actual M24 transformations in one algorithm with tracing
+disabled by default. Baseline/disabled/enabled page text, paragraph IDs/order,
+portions, synthetic offsets, omitted whitespace, batches and IR diagnostics
+must agree exactly. No note exclusions or changes to AI inputs.
+AT-NLEDGER-02: compact named-unit Unicode ranges and explicit copy/replace/
+delete/insert/exclude operations support general cardinalities and composition.
+Deleted input has empty output; synthetic characters have no invented native
+character and retain insertion context. Structural exclusions are separate.
+AT-NLEDGER-03: exact source/page/block/line binding where available, unresolved
+provenance otherwise, including normalized-JSON input. Repeated text must not
+bind to a different occurrence. Preserve combining, astral and U+FFFD code points.
+AT-NLEDGER-04: deterministic validation of all ranges, stage input/output coverage,
+native bindings, order, composition and expected ordinary M24 outputs. Detect
+corrupt inputs/operations/anchors and missing deletions or insertions explicitly.
+Native sources may exceed processed units; unprocessed PDF content is not a
+normalization deletion. Test discontinuous inputs and general interval relations.
+AT-NLEDGER-05: baseline on local fixtures/proofs, especially available prova.pdf:
+105 paragraphs, four multipage and batch sizes 33/31/20/21 only for that source.
+Compose native provenance to actual multipage M24.2 paragraphs; batches share
+paragraphs/ledger identities. Recheck M25.2b.1 and DocumentIR contracts unchanged.
+AT-NLEDGER-06: no per-character graph, retained intermediate text copies, automatic
+JSON dump or new dependency. Measure disabled/enabled time and Python memory;
+optional diagnostic is explicit/versioned/content-free. Targeted tests/diff check
+only; no full suite/build/release/commit/merge/push, note separation, IR note
+population, M25.2b.2b or M25.2b.3.
+
+### M25.2b.2b — Explicit native note separation before M24
+
+AT-NSEP-01: preserve the pre-change ordinary baseline, native contract and
+M25.2b.1 policy. Explicit domain adapter only; ordinary page/paragraph text,
+offsets, IDs, batches and DocumentIR diagnostics agree exactly with baseline.
+AT-NSEP-02: select whole native ownership intervals before the single existing
+normalizer, once per page with transferred original context. Separate admitted
+notes, retain rejected candidates and native semantic reference markers. No
+normalized substring deletion, Unicode repair or note-recognition change.
+AT-NSEP-03: explicit internal/page-edge exclusion boundaries, native/synthetic
+separator accounting, no empty paragraphs or accidental word/hyphenation fusion.
+Test supported two-/three-page body carry, multipage notes/leading continuation,
+new notes, intervening pages, note-only pages and conservative uncertain splits.
+AT-NSEP-04: complete ledger replay/source coverage and native provenance prove
+zero admitted-note contribution to body, rejected-candidate input preservation,
+unique ownership and valid actual paragraphs/batches. Detect incompatible native
+contracts, missing mappings, overlaps and corrupt results without silent fallback.
+AT-NSEP-05: retain reference native text/range/target/link ambiguity; map exact
+normalized positions through composed interval relations only. Deterministic
+versioned offline diagnostic without a full native geometry dump; measure
+standard and experimental resource costs separately.
+AT-NSEP-06: at least 20 synthetic integration cases plus pertinent prior tests.
+Full 264-page development regression preserves 171/140/31, native 596447,
+note 40595 and residual 555852; check GT20, notes 53/56/74/150 and false a p172.
+Recheck historical/essays/technical, retaining essays 58/59. Ordinary prova.pdf
+remains 105 paragraphs, four multipage, batches 33/31/20/21. These are reused
+development/regression sources, not a new blind accuracy test. Preserve source
+PDF/GT hashes. Targeted tests and diff check only; no app activation, IR notes,
+M25.2b.3, full suite, build, release, commit, merge or push.
+
+### M25.2b.3 — Explicit editorial DocumentIR
+
+AT-NIR-01: capture pre-change ordinary IR/batches, keep core DTOs/schema/serializers
+unchanged, and bind explicit projected integration to one extraction identity,
+native contract, page hashes and completed result/ledger fingerprint. Reject
+mixed results, unexpected revision, invalid ranges or post-binding mutation.
+AT-NIR-02: share actual B2b body Paragraph objects/attributes/order/portions,
+preserve composed native provenance, synthetic context and boundary uncertainty.
+No extraction, recognition, normalization, paragraph reconstruction or text search
+inside the adapter; projected block IDs must not imply stable ordinary IDs.
+AT-NIR-03: one semantic object per admitted logical note, ordered native segments,
+existing paragraph/list subdivisions and original visible labels. Reading views
+are explicitly derived from M25 original_text and use no normalized-page portions.
+Keep note blocks outside body reading order; excluded candidates remain diagnostics
+and source residual, never duplicated semantic notes.
+AT-NIR-04: semantic references preserve original text/native ranges, exact B2b
+positions, belonging portions, targets and uncertainty. Usable links require
+unique admitted destinations and reciprocal reliable evidence; automatic links
+remain UNCERTAIN, never human-confirmed. Preserve unpositioned references without
+invented core offsets, excluded destinations and ambiguous competing candidates.
+AT-NIR-05: validate enriched IDs/order/graph/provenance, exact body and note content,
+all admitted/excluded candidates, bidirectional links and native reversibility
+in addition to B1/B2b validators. Separate versioned compact offline serializer,
+determinism and alias/source preservation; no graph/glyph geometry dump.
+AT-NIR-06: 20+ synthetic scenarios plus pertinent prior regressions and all five
+real PDFs. Preserve development 264 pages/171 candidates/140 notes/31 exclusions,
+40595 note characters, GT20 and 53/56/74/150; false a p172 remains excluded.
+Essays 58/59 remain excluded and technical has no semantic notes/usable links.
+Ordinary prova remains 105/four multipage/batches 33/31/20/21. Freeze a paragraph
+sample before visual comparison; report correct/excessive/fused/undecidable
+cases without changing B2b boundaries. Measure preparation/reconstruction/IR/
+diagnostic time and memory separately. No app activation, DOCX, full suite,
+build, release, commit, merge or push.
+
+### M25.2b.4a — Editorial note delimitation reliability
+
+AT-NBOUND-01: seal reproducible pre-change detector/B1/B2b/B3 and ordinary
+baselines; diagnose native start/end/ownership/continuation causes separately.
+Manual new GT for development note 20/p15 and historical note 27/p24 must retain
+exact native ranges and references; existing GT files remain byte-identical.
+AT-NBOUND-02: contextual bibliographic initials/page/Roman citations can remain
+content with convergent typography/geometry/text evidence, never solely a prefix
+or punctuation cue. Independent raised/body-supported markers win. Preserve
+exclusive native order, recognized paragraphs/lists and physical continuations.
+AT-NBOUND-03: a weak competing candidate or compatible orphan tail cannot certify
+editorial completeness. Expose possible_editorial_tail_unresolved and reject it
+in B1 even with bounded formal integrity. Recover supported tails; leave uncertain
+content residual without automatically promoting competitors.
+AT-NBOUND-04: propagate native content/identity/segments/backlinks through B1,
+B2b ledger and B3 without downstream corpus-specific fixes. Check reversibility,
+full character accounting and no note/body native overlap. Ordinary M24/IR and
+caption/paragraph boundary policies remain unchanged.
+AT-NBOUND-05: 16+ synthetic boundary scenarios, positive and negative ownership,
+real consecutive/short starts, bibliographic/multiparagraph/list/multipage notes,
+indent changes, small body controls, conflicts, repeated labels and uncertainty.
+Run pertinent previous note/B1/B2a/B2b/B3 regressions and diff checks only.
+AT-NBOUND-06: freeze separate development and final real controls before scoring;
+report before/after completion, false starts/orphans, admission/uncertainty,
+links, ranges and body differences. Preserve development GT20 and 53/56/74/150,
+false a p172, essays 58/59 uncertainty and technical negatives. Prior 140/31 counts
+are observations, not invariants of the refined policy. No general accuracy claim,
+full suite/build/release/commit/merge/push, app activation, DOCX or M25.2b.4b.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

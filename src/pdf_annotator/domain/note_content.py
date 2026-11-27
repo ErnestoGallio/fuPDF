@@ -7,6 +7,12 @@ from .note_evidence import (
     ContinuationHypothesis, NativeLine, NoteCandidate, NoteSegment, PageEvidence, placement,
 )
 
+EDITORIAL_TAIL_UNRESOLVED = "possible_editorial_tail_unresolved"
+
+
+def _bibliographic_context(text: str) -> bool:
+    return bool(re.search(r"\b(?:18|19|20)\d{2}\b|\b(?:pp?|ed|eds|vol|cit)\.\s|\b(?:cura|press|editore)\b|\b[A-Z]\.\s+[A-Z]", text))
+
 
 def key(line: NativeLine) -> tuple[int, int, int]:
     return line.page, line.block, line.line
@@ -39,6 +45,20 @@ def internal_start(first: NativeLine, previous: NativeLine, current: NativeLine,
             and raised_label(first, first_end)
             and previous.text.rstrip().endswith((",", ";"))):
         return "author_initial_continuation"
+    # A citation can wrap after an introducing word, not just punctuation.
+    # Require a distinct editorial root, compatible adjacent typography and
+    # independent bibliographic context; proximity alone never assigns a row.
+    adjacent = (current.page == previous.page and _compatible(first, current)
+                and .5 * first.size <= current.bbox[1]-previous.bbox[1] <= 1.8 * first.size)
+    if raised_label(first, first_end) and adjacent:
+        if (re.match(r"^\s*[A-Z]\.\s+[A-ZÀ-ÖØ-Þ][^\W\d_]+", current.text)
+                and re.search(r"\b(?:in|cfr|vedi|see)\.?\s*$", previous.text, re.I)
+                and _bibliographic_context(text+"\n"+current.text)):
+            return "author_initial_bibliographic_continuation"
+        if (re.fullmatch(r"\s*(?:pp?|pagg?|pages?)\.\s*(?:\d+|[IVXLCDM]+)(?:\s*[-–,]\s*(?:\d+|[IVXLCDM]+))*[.,;]?\s*",current.text,re.I)
+                and _bibliographic_context(text)
+                and (previous.block == current.block or previous.text.rstrip().endswith((",",";")))):
+            return "bibliographic_page_continuation"
     return None
 
 
@@ -67,6 +87,20 @@ def _compatible(a: NativeLine, b: NativeLine) -> bool:
     fonts_b = {s.font for s in b.spans if s.size >= .9 * b.size}
     return (b.horizontal and _lane(a, b) and abs(a.size - b.size) <= .12 * max(a.size, 1)
             and bool(fonts_a & fonts_b))
+
+
+def editorial_start_supported(note: NoteCandidate, source: dict) -> bool:
+    """A raw candidate is not itself evidence of an editorial boundary."""
+    first = source[(note.content[0].page,note.content[0].block,note.content[0].line)]
+    veto = {"possible_formula","possible_monospaced_listing","possible_exercise_placeholder",
+            "repeated_text_possible_footer"}.intersection(note.evidence)
+    if veto:
+        return False
+    if note.proposed_type == "endnote":
+        return "progressive_numbered_entries" in note.evidence or "matching_section_marker" in note.evidence
+    return (raised_label(first,note.label_placement.line_range[1])
+            or "matching_body_marker" in note.evidence
+            or note.label.isdecimal() and {"near_horizontal_separator","smaller_than_body"}.issubset(note.evidence))
 
 
 def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, ...]
@@ -185,7 +219,8 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
                      and _lane(content[0], l)]
         next_note = any(n.id != note.id and n.page == last.page
                         and n.content[0].bbox[1] > last.bbox[1]
-                        and _lane(content[0], source[(n.page,n.content[0].block,n.content[0].line)]) for n in current)
+                        and _lane(content[0], source[(n.page,n.content[0].block,n.content[0].line)])
+                        and editorial_start_supported(n,source) for n in current)
         terminal = last.text.rstrip().endswith((".", "!", "?", "»", '"'))
         footer = any(re.fullmatch(r"\s*\d+\s*", l.text) and l.bbox[1] > last.bbox[1]
                      for l in last_page.lines)
@@ -193,11 +228,31 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
                          default=last.bbox[2]) - last.bbox[2] > 2 * max(last.size,1)
         unowned_tail = any(key(l) not in owned and len(l.text.split()) >= 3
                            and _compatible(content[0], l) for l in following)
+        # Look in native order up to the next independently supported note.
+        # Short rows and rows claimed by a weak competing candidate can still
+        # be an unresolved editorial tail; neither may certify completeness.
+        last_index = next(j for j,l in enumerate(last_page.lines) if key(l) == key(last))
+        starts = {key(source[(n.page,n.content[0].block,n.content[0].line)]):n
+                  for n in current if n.page == last.page and n.id != note.id}
+        possible_tail = False
+        for line in last_page.lines[last_index+1:]:
+            if not line.text.strip() or not _lane(content[0],line) or line.bbox[1] <= last.bbox[1]:
+                continue
+            candidate = starts.get(key(line))
+            if candidate is not None and editorial_start_supported(candidate,source):
+                break
+            if (_compatible(content[0],line) and not re.fullmatch(r"\s*\d+\s*",line.text)
+                    and (len(line.text.split()) >= 3
+                         or .5*last.size <= line.bbox[1]-last.bbox[1] <= 3.2*last.size)):
+                possible_tail = True
+                break
         integrity, evidence = "undetermined", ["no_absolute_completeness_claim"]
         if i in uncertain:
             integrity, evidence = "potentially_partial", ["continuation_ownership_unresolved"]
         elif unowned_tail:
             integrity, evidence = "potentially_partial", ["unassigned_compatible_text_after_tail"]
+        elif possible_tail:
+            integrity, evidence = "potentially_partial", [EDITORIAL_TAIL_UNRESOLVED]
         elif any(l.native_start is None for l in content):
             evidence.append("native_mapping_unresolved")
         elif next_note:
@@ -206,6 +261,8 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
             integrity, evidence = "bounded", ["closed_short_tail", "following_page_footer", "native_ranges_recorded"]
         elif not terminal:
             integrity, evidence = "potentially_partial", ["unfinished_tail_without_confirmed_boundary"]
+        if possible_tail and EDITORIAL_TAIL_UNRESOLVED not in evidence:
+            evidence.append(EDITORIAL_TAIL_UNRESOLVED)
         result.append(replace(note, segments=tuple(segments), paragraph_starts=tuple(paragraphs),
                               internal_list_items=tuple(items), content_integrity=integrity,
                               integrity_evidence=tuple(evidence)))

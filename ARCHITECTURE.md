@@ -389,7 +389,9 @@ canonical unrotated PdfQuad values and native-link state. Native character
 offsets require a named text-source contract. A future transformation ledger
 can reference native inputs and block-result ranges; None means unrecorded,
 while an empty tuple means recorded with no transformations. M24 currently
-supplies neither native links nor a transformation ledger: no reverse inference.
+supplies neither native links nor transformations to this default IR adapter:
+an optional external M24 ledger does not populate IR provenance automatically.
+No reverse inference is permitted.
 
 domain.document_ir_m24 audits and reuses the M24 reconstruction, preserving
 paragraph IDs. It prefixes IR IDs with caller-supplied document identity; IDs
@@ -451,6 +453,213 @@ use above-note and overlapping-lane evidence. A mismatching inferred chapter
 scope is diagnostic, not a veto, because headings can occur late in the native
 stream. No geometry sorting is introduced. Borrowed context identifies at most
 two adjacent unowned native lines; no paragraph or content reconstruction changes.
+
+### M25.2b.1 reversible note ownership projection
+
+domain.note_projection reuses PageEvidence, Placement, NoteSegment and
+NoteDiagnostics in memory. NoteProjection.original/evidence retain the original
+objects; decisions retain each NoteCandidate. Ordered OwnedInterval values
+partition each native page into unclassified residual and note-owned fragments.
+NativeInterval offsets are Unicode code points [start,end), local to the physical
+page, before all M24 normalization. Segment identity is (note id, segment index)
+within an immutable extraction; logical_id remains the recognizer's identity.
+Only whole verified native line ranges are owned by notes. Inter-line separators,
+LF/CRLF and gaps remain residual; spaces inside a line follow its owner.
+
+Admission evaluates native binding, explicit delimitation, physical segment
+coherence, editorial cues, link labels/backlinks/positions and negative evidence.
+All plausible overlapping claims, including rejected candidates and unresolved
+continuation claims, block ownership. Reference-marker claims also block note
+ownership. Multiple trustworthy references to one note are permitted; no first
+candidate wins. Canonical decisions/conflicts/JSON order use source locators/IDs,
+never geometry sorting or candidate input order.
+
+validate_projection verifies exclusive full coverage, native order, admitted
+owners/segments and preserved semantic references; reconstruct_native reassembles
+from positioned residual/note slices. Structural errors raise ValueError; unsafe
+candidate mappings remain unresolved with reasons. Projection JSON schema 1
+stores native source text once, original line geometry/provenance and structured
+locators, decisions, conflicts and per-page coverage/hash statistics. It does
+not change the M25.2a diagnostic schemas 1/2 or the DocumentIR contract.
+
+experiments.m25_note_projection is a standalone offline caller. Both note CLIs
+reuse experiments.m25_note_detection.read_evidence and the existing worker
+adapter, owning one read-only PDF on the main thread. There is no second PDF
+extractor, app/worker operation, normalization pipeline or automatic activation.
+Future native-to-M24 mappings must be recorded at normalization time with
+explicit source/result contracts, removals/synthetic positions and one-to-many/
+many-to-one ranges. No reverse inference from current M24 output is permitted;
+the ledger and paragraph-provenance integration remain future work.
+
+### M25.2b.2a external M24 normalization ledger
+
+domain.normalization_ledger defines named units, source-local native ranges,
+explicit stage inputs/outputs and compact interval operations. Units distinguish
+native roots, unresolved inputs, intermediate buffers and actual M24 paragraphs.
+copy relations preserve exact offsets; replace relations allow non-bijective
+inputs/outputs. delete records an empty output boundary; insert has no textual
+input and has explicit contextual boundaries. exclude distinguishes LF delimiters
+and omitted whitespace paragraphs from normalization deletions.
+
+domain.normalization_trace records decisions made by the existing normalizer
+and paragraph reconstructor; it implements no normalization rules. Optional
+trace/ledger keyword arguments default to None. PageText, Reconstruction,
+Paragraph, Portion and TextBatch keep their contracts. Batches still reference
+the same Paragraph objects; ledger.paragraph_units maps their IDs externally.
+Line-joining, paragraph-edge cleanup, blank-page reduction, cross-page joining
+and paragraph selection are explicit composable stages. Only roots retain input
+text references; intermediate units retain length and UTF-8 hash. Formal replay
+is explicit and releases intermediate buffers after their last consumer.
+
+worker.structured_text uses the same content-only TextPage and classifier.
+When enabled, text_break_offsets also collects block/line/range facts from its
+existing DICT traversal, retaining them only on exact native text binding.
+Explicit equality with TextPage.extractText(sort=False) establishes the shared
+M25 native source contract; mismatch produces unresolved native provenance.
+Layout mismatch preserves known page offsets but reports unknown block/line.
+No geometry sorting, substring search or approximate alignment is introduced.
+
+validate_ledger checks stage-local ordered input/output coverage, roots and native
+bindings, deletion/insertion/exclusion semantics, hashes, DAG composition and
+caller-supplied ordinary M24 outputs. native_origins composes copy offsets and
+general interval relations; synthetic output has no invented native character.
+Optional ledger_diagnostic returns only a small version-1 content-free summary.
+No app/IPC activation, note exclusion, IR mutation or AI/multimodal changes.
+
+### M25.2b.2b explicit projected reconstruction
+
+domain.projected_reconstruction accepts NoteProjection plus NativeM24Context
+for consecutive physical pages starting at 1. Context contains the authoritative
+native source/line binding and original M24 paragraph/protected LF offsets.
+worker.structured_text can capture this context only when explicitly requested;
+the existing DICT traversal and content-only TextPage establish exact equality
+with the M25 native contract. No approximate alignment or fallback is allowed
+in this route. Ordinary callers supply neither capture nor ledger.
+
+ProjectedReconstruction is a separate result with original projection, PageText
+outputs, existing Reconstruction/TextBatch objects, ledger, per-page accounting,
+boundary decisions, composed paragraph provenance and reference mappings.
+domain.projected_boundaries plans exclusion zones in native order. Non-whitespace
+residual lines and valid lines of rejected candidates bound each zone. Internal
+exclusions are hard boundaries. Page-edge carry requires an unfinished,
+unconfirmed and unprotected original boundary, sufficiently long adjacent
+residual lines, compatible font/size/lane and an unindented lowercase incoming
+line. Otherwise close conservatively and record uncertainty. Note-only pages
+do not bridge distant body fragments. This is not a general reading-order or
+paragraph recognizer; authentic continuations may be split.
+
+The selection stage copies native residual ranges, excludes note-owned ranges
+to named note sinks, and excludes unused external whitespace to a separate
+separator sink. Reuse one real residual LF as the structural delimiter; insert
+one with contextual anchors only when no native LF exists. CR in CRLF remains
+accounted separately. Leading exclusions create no artificial empty paragraph.
+Transfer original M24 boundary offsets through copy relations, add confirmed
+structural delimiters, then call normalize_page_text once per selected page.
+The existing reconstruct_paragraphs/build_batches complete the route. There is
+no normalized-string deletion and no fragment-local alternative normalizer.
+
+PageNormalizationTrace accepts verified intermediate units as well as roots.
+NativeOriginResolver indexes a completed caller-owned ledger for repeated
+interval composition; no global cache or permanent identity is introduced.
+validate_projected checks projection policy/reversibility, source binding, full
+selection accounting including rejected-candidate input, ledger replay, actual
+page/paragraph outputs, note/body native disjointness, provenance and batch/reference
+consistency. Exact reference mapping intersects native ranges with affine
+composed contributions; an ambiguous/transformed mapping keeps native evidence
+and an unresolved normalized position. Original link status is independent.
+
+experiments.m25_projected_reconstruction is the only new offline caller. It
+owns one read-only PDF on its main thread via read_evidence, protects source/output
+aliases, verifies source hashes and writes a separate schema-1 compact diagnostic.
+The result retains complete roots in memory; JSON exports paragraph provenance,
+native exclusions, boundaries, notes/references and summary statistics without
+duplicating native glyph geometry. There is no app operation, DocumentIR note
+population, AI/multimodal activation or M25.2b.3 implementation.
+
+### M25.2b.3 editorial DocumentIR wrapper
+
+domain.document_ir_projected adds EditorialDocumentIR around the unchanged
+DocumentIR v1. Reuse existing Block/Note/NoteReference/Provenance types; do not
+add optional native-only fields or nullable reference positions to ordinary DTOs.
+The wrapper retains B2b, extraction binding, body provenance bindings, admitted
+note details, reference diagnostics and excluded ProjectionDecision objects.
+No deep copy of native geometry, source text, candidates or ledger is made.
+
+bind_projected records an explicit ExtractionIdentity, native page hashes and a
+streamed fingerprint of compact source/reconstruction/ledger records. Binding is
+to the same result instance and detects mutation of the caller-owned ledger.
+Optional source_pdf_sha256 is declared caller evidence; only the offline caller
+can authenticate PDF bytes. IDs and fingerprints are extraction-local, not
+permanent cross-revision editorial identities.
+
+from_projected first runs the existing B2b validator and verifies binding. The
+ordinary from_m24 bridge receives the actual reconstruction, so audits mappings
+without invoking reconstruction. Body Paragraph objects/portions remain shared;
+new projected block IDs prevent treating ordinary paragraph identities as stable.
+Core provenance holds native ranges/result intervals; BodyBinding retains exact
+Contribution paths, synthetic context and discontinuities by reference.
+
+Each admitted logical note becomes one existing Note with its original physical
+segments retained in EditorialNote.original. Existing paragraph_starts divide
+the M25 original_text reading view into note blocks, even across page boundaries;
+native line ranges and view LF positions are explicit. These Paragraph objects
+have no M24 normalized portions, and native provenance is declared separately.
+Initial visible labels remain in the view and in Note.label; normalized recognizer
+labels remain in original evidence. Internal list-line indices are preserved,
+without inferring a new nesting/list structure. Recognizer section/scope hypotheses
+do not invent SECTION blocks or a confirmed section_id.
+
+Positioned references use the existing NoteReference boundary offset plus the
+wrapper's B2b end offset and source portions. Unpositioned references remain only
+in the wrapper, because the core contract requires a real block and offset.
+Usable links require recognizable, unique reciprocal B1 evidence, native validity,
+an exact B2b body position and an admitted target. Core LinkState is UNCERTAIN
+for these automatic hypotheses; unusable core links are UNRESOLVED with no target.
+Preserve original targets/competing candidates and reasons independently.
+EditorialNote.reference_ids lists usable backlinks, allowing multiple references
+without duplicating a note. Excluded candidates are never note content copies.
+
+validate_editorial composes B2b replay/binding checks with unchanged core graph
+validation, exact source object/text/subdivision checks and reciprocal links.
+domain.document_ir_projected_json exports its own editorial schema 1 with nested
+DocumentIR schema 1, compact metadata and ledger summary, never the retained
+source graph or full glyph geometry. experiments.m25_editorial_ir is explicit
+offline orchestration with read-only preparation and alias/hash protection.
+No application, IPC, UI, review, annotation or DOCX caller enables this route.
+
+### M25.2b.4a editorial boundary reliability
+
+The existing note_content.internal_start is the single within-page role decision
+used by note_detection before grouping/consumption. Extend it for author-initial
+citation wraps after introducing words and short bibliographic page/Roman ranges.
+Require a distinct raised root, no independent marker on the incoming row,
+compatible font/size/lane and adjacent leading, plus bibliographic context.
+The existing continuation gate still rejects headings, captions, incompatible
+geometry and unsupported starts. Consumed internal starts do not create a second
+candidate owner; original native order/text and exclusive ownership remain intact.
+
+reconstruct_content distinguishes a candidate from a supported editorial start
+when recording next_editorial_note_boundary. Inspect possible following tails,
+including short rows and content claimed by a weak competing candidate, up to
+the next supported start in native order. New evidence
+possible_editorial_tail_unresolved signals editorial doubt separately from the
+bounded formal-delimitation contract. B1 adds editorial_completeness_unresolved
+as an explicit admission veto, even if bounded was supplied. Policy version is
+m25.2b.4a-conservative-v2; detector algorithm is
+m25.2b.4a-editorial-delimitation-v1. Diagnostic field schemas 1/2 are unchanged.
+
+Changes propagate through existing B1 intervals, B2b ledger and B3 wrapper.
+No downstream text repair, special IR branch, new note normalization or M24
+boundary changes are introduced. Native locator IDs remain source locators;
+logical ordinal IDs can change when false starts disappear and are not persistent
+identities across algorithm revisions. Existing bindings must be recomputed.
+
+domain.note_boundary_diagnostics reuses actual grouping/start/continuation
+decisions to expose per-line native owners, raw prefix hypotheses, admitted
+owners, unresolved claims, typography/lane/neighbour facts and stop/integrity
+reasons. Its separate schema-1 offline payload omits glyph quads. The explicit
+experiments.m25_note_boundaries caller supports selected physical pages and
+input/output alias/hash protection. No application/worker operation activates it.
 
 ### 5.1 Intra-document priority classes
 

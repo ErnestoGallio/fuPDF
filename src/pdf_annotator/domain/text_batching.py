@@ -7,6 +7,10 @@ LF is the only paragraph delimiter. Original whitespace is never normalized.
 
 from dataclasses import dataclass
 from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .normalization_ledger import NormalizationLedger
 
 from .structured_text import PageText
 
@@ -67,7 +71,8 @@ def read_pages(payload: Any) -> tuple[PageText, ...]:
     return pages
 
 
-def reconstruct_paragraphs(pages: tuple[PageText, ...]) -> Reconstruction:
+def reconstruct_paragraphs(pages: tuple[PageText, ...], *,
+                           ledger: "NormalizationLedger | None" = None) -> Reconstruction:
     """Join across empty pages until LF; add a space only if neither edge is whitespace.
 
     No punctuation/hyphen/language heuristics: even a split word receives this
@@ -81,6 +86,10 @@ def reconstruct_paragraphs(pages: tuple[PageText, ...]) -> Reconstruction:
     portions: list[Portion] = []
     separators: list[int] = []
     length = 0
+    trace = None
+    if ledger is not None:
+        from .normalization_trace import ParagraphReconstructionTrace
+        trace = ParagraphReconstructionTrace(ledger,pages)
 
     def finish() -> None:
         nonlocal length
@@ -89,6 +98,8 @@ def reconstruct_paragraphs(pages: tuple[PageText, ...]) -> Reconstruction:
             paragraphs.append(Paragraph(len(paragraphs) + 1, text, tuple(portions), tuple(separators)))
         else:
             omitted.extend(part.source for part in portions)
+        if trace is not None:
+            trace.finish(text,paragraphs[-1].id if text.strip() else None)
         chunks.clear()
         portions.clear()
         separators.clear()
@@ -98,7 +109,8 @@ def reconstruct_paragraphs(pages: tuple[PageText, ...]) -> Reconstruction:
         start = 0
         for segment in page.text.split("\n"):
             if segment:
-                if chunks and not chunks[-1][-1].isspace() and not segment[0].isspace():
+                synthetic = bool(chunks and not chunks[-1][-1].isspace() and not segment[0].isspace())
+                if synthetic:
                     separators.append(length)
                     chunks.append(" ")
                     length += 1
@@ -106,11 +118,17 @@ def reconstruct_paragraphs(pages: tuple[PageText, ...]) -> Reconstruction:
                 portions.append(Portion(SourceRange(page.page, start, start + len(segment)),
                                         length, length + len(segment)))
                 length += len(segment)
+                if trace is not None:
+                    trace.segment(page.page,start,start+len(segment),synthetic)
             start += len(segment)
             if start < len(page.text):
+                if trace is not None:
+                    trace.delimiter(page.page,start)
                 finish()
                 start += 1
     finish()
+    if trace is not None:
+        trace.close()
     return Reconstruction(tuple(paragraphs), tuple(omitted))
 
 
