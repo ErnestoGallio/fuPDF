@@ -325,6 +325,36 @@ diagnostics. No caption-fusion repairs, AI/multimodal/app/UI/IPC/PDF changes,
 DOCX, new dependency, full suite, build, release, commit, merge or push.
 Do not start M25.2b.4b or consolidate.
 
+### M26 lightweight textual review
+
+The separately authorized M25 consolidation closes the M25.2b sequence.
+Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
+
+- **M26.1 — Selective geometry acquisition.** Offer a standalone offline
+  mode that reads native text, block/line/span typography and vector separators,
+  discovers provisional note, reference, section and continuation hypotheses,
+  and retrieves character quads for those whole lines. Keep negative evidence,
+  uncertain candidates and multipage notes. Verify native identity before
+  attaching quads and distinguish unrequested geometry from unavailable acquired
+  slots. Keep full acquisition available as a diagnostic reference and as a
+  conservative fallback. Reuse M25.2b.4a, B1 and B2b with the existing
+  NormalizationLedger. EditorialDocumentIR remains optional.
+- **M26.2 — Editorial reconstruction quality and uncertain notes.** Review body
+  paragraph boundaries and the treatment of notes with unresolved ownership or
+  editorial completeness.
+- **M26.3 — Heading and caption recognition.** Add separately validated
+  recognition of headings and captions.
+- **M26.4 — Minimal JSON and batches.** Define the bounded text-only batch
+  payload, preserving the necessary separation of body and notes.
+- **M26.5 — Rigorous correction localization.** Require exact source binding
+  and confirmed native ranges or boundaries for usable corrections.
+- **M26.6 — Application integration.** Integrate the validated textual route
+  as an explicitly started review with its own authorization and manual gates.
+
+Only M26.1 is authorized here. It preserves editorial paragraph behavior,
+uses the existing provenance machinery and leaves the UI and multimodal review
+unchanged. It adds no classifier, correction localization or DOCX functionality.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

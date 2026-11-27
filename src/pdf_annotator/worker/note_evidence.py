@@ -57,15 +57,18 @@ def extract_note_evidence(document: Any, page_index: int) -> PageEvidence:
     exact = "".join(parts) == native
     if not exact:
         lines = [replace(line, native_start=None) for line in lines]
+    return PageEvidence(page_index + 1, bounds.width, bounds.height, native,
+                        tuple(lines), note_separators(page), exact)
+
+
+def note_separators(page: pymupdf.Page) -> tuple[tuple[float, float, float, float], ...]:
     # get_drawings() in the pinned binding temporarily calls set_rotation(0)
     # and runs annotation appearances too. Use the existing contents-only
     # device with native vector collection instead. Keep its block numbers
     # separate from the unchanged native text-source contract above.
     vectors = base_textpage(page, EXTRACTION_FLAGS | pymupdf.TEXT_COLLECT_VECTORS)
-    separators = tuple(tuple(block["bbox"]) for block in vectors.extractDICT(sort=False)["blocks"]
-                       if block.get("type") == 3 and block.get("stroked")
-                       and block.get("alpha", 255) > 0
-                       and block["bbox"][2] - block["bbox"][0] >= 18
-                       and block["bbox"][3] - block["bbox"][1] <= 2)
-    return PageEvidence(page_index + 1, bounds.width, bounds.height, native,
-                        tuple(lines), separators, exact)
+    return tuple(tuple(block["bbox"]) for block in vectors.extractDICT(sort=False)["blocks"]
+                 if block.get("type") == 3 and block.get("stroked")
+                 and block.get("alpha", 255) > 0
+                 and block["bbox"][2] - block["bbox"][0] >= 18
+                 and block["bbox"][3] - block["bbox"][1] <= 2)

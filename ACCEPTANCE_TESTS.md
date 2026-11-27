@@ -1307,6 +1307,32 @@ false a p172, essays 58/59 uncertainty and technical negatives. Prior 140/31 cou
 are observations, not invariants of the refined policy. No general accuracy claim,
 full suite/build/release/commit/merge/push, app activation, DOCX or M25.2b.4b.
 
+## M26.1 — Selective note geometry
+
+**AT-SEL-01 — Acquisition contract.** Cover plain prose, empty/text-free pages,
+superscripts, section headings, multipage and contested continuations, and dense
+candidate pages. Preserve the ordered native source and compare diagnostics with
+full acquisition. Verify RAWDICT is skipped on pages with no requested geometry
+and that unrequested lines differ from acquired lines with unavailable slots.
+
+**AT-SEL-02 — Conservative fallback.** Force native-text or inventory disagreement
+and a final placement outside the preliminary selection. Verify that fallback
+returns the complete reference result without retaining mixed evidence.
+
+**AT-SEL-03 — Editorial parity.** Compare the five sealed audit PDFs and, when
+available, two previously unused textual PDFs. Match candidates, logical notes,
+segments, links, source ranges, certainty and negative evidence, quads on requested
+lines, B1 decisions and B2b paragraphs and ledger. Verify notes 20 and 27,
+multipage cases and previous negative controls against unchanged ground truth.
+Record discrepancies without corpus-specific rule changes.
+
+**AT-SEL-04 — Resource measurements and scope.** Compare recognition time, phase
+times, peak working set, RAWDICT pages, requested offsets and directly timed
+end-to-end B1/B2b including the ledger. Relate measurements to audit C/D.
+Run targeted regressions and whitespace checks. M26.1 is offline and introduces
+no application review mode. Later acceptance gates are scoped to their own
+milestones in the roadmap.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

@@ -661,6 +661,38 @@ reasons. Its separate schema-1 offline payload omits glyph quads. The explicit
 experiments.m25_note_boundaries caller supports selected physical pages and
 input/output alias/hash protection. No application/worker operation activates it.
 
+### M26.1 selective note geometry
+
+`worker.selective_note_evidence.scan_note_geometry` runs synchronously on
+the caller's PDF owner thread. The offline caller opens and closes one validated
+source. Content-only TEXT and unsorted DICT bind the native text and line
+inventory. The existing vector pass collects separators in canonical unrotated
+coordinates. The unmodified candidate rules run provisionally over line and
+span facts. The selection includes complete lines for labels, note content
+and segments, references, section headings and continuation hypotheses.
+
+On each requested page, compare native text and the complete ordered line
+inventory from RAWDICT with DICT, including line identities, text, geometry and
+span facts. Convert characters to canonical quads only on selected lines using
+the existing glyph adapter. RAWDICT still materializes character records for
+the entire requested page transiently. On a line with `geometry_acquired=False`,
+`quads` is empty. On an acquired line each native Unicode offset has a slot.
+A slot with value `None` indicates that exact geometry is unavailable.
+
+The definitive detector sees hydrated candidates and preserves the full
+diagnostic contract. A source/layout mismatch or a definitive placement outside
+the selected inventory discards the tentative scan and restarts with the full
+M25 extractor. Actual unavailable glyphs are retained as negative evidence.
+Both modes return native PageEvidence and NoteDiagnostics for unchanged B1
+projection and B2b reconstruction with the existing M24 native context and
+ledger. B2b still fails closed on an unavailable exact native binding. The
+mode is available offline without EditorialDocumentIR, app IPC or a new worker.
+
+M26.2–M26.6 are separate milestones for editorial quality and uncertainty,
+heading/caption recognition, minimal JSON/batching, rigorous localization,
+and application integration. M26.1 adds no transport, provenance index or
+correction target.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

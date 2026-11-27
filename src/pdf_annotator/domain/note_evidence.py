@@ -31,9 +31,10 @@ class NativeLine:
     bbox: Box
     size: float
     spans: tuple[NativeSpan, ...]
-    quads: tuple[Quad | None, ...]  # one per Unicode code point
+    quads: tuple[Quad | None, ...]  # one slot per Unicode code point when acquired
     native_start: int | None
     horizontal: bool = True
+    geometry_acquired: bool = True  # False: empty quads, acquisition not requested
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +66,8 @@ def placement(line: NativeLine, start: int = 0, end: int | None = None) -> Place
     return Placement(line.page, line.block, line.line, (start, end),
                      None if line.native_start is None else
                      (line.native_start + start, line.native_start + end),
-                     line.bbox, quads, len(quads) == end - start and all(q is not None for q in quads))
+                     line.bbox, quads, line.geometry_acquired and
+                     len(quads) == end - start and all(q is not None for q in quads))
 
 
 @dataclass(frozen=True, slots=True)

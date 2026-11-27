@@ -1,0 +1,126 @@
+"""Measure offline note acquisition and B1/B2b with one PDF on the main thread."""
+
+import argparse
+from dataclasses import asdict, is_dataclass
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+import sys
+from time import perf_counter
+from typing import Any
+
+from experiments.m25_note_detection import open_note_source
+from pdf_annotator.domain.note_projection import project_notes
+from pdf_annotator.domain.projected_reconstruction import reconstruct_projected
+from pdf_annotator.worker.selective_note_evidence import _requested_lines, scan_note_geometry
+from pdf_annotator.worker.structured_text import extract_page
+
+
+def _peak_bytes() -> int:
+    if sys.platform != "win32":
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak if sys.platform == "darwin" else peak * 1024
+    import ctypes
+
+    class ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("size", ctypes.c_uint32), ("faults", ctypes.c_uint32),
+            *[(name, ctypes.c_size_t) for name in (
+                "peak", "rss", "peak_paged_pool", "paged_pool", "peak_non_paged_pool",
+                "non_paged_pool", "pagefile", "peak_pagefile",
+            )],
+        ]
+
+    counters = ProcessMemoryCounters(size=ctypes.sizeof(ProcessMemoryCounters))
+    if not ctypes.windll.psapi.GetProcessMemoryInfo(
+        ctypes.c_void_p(-1), ctypes.byref(counters), counters.size,
+    ):
+        raise OSError("Could not read process memory counters")
+    return counters.peak
+
+
+def _digest(*groups: Any) -> str:
+    def data(value: Any) -> dict:
+        if is_dataclass(value):
+            return asdict(value)
+        raise TypeError(type(value))
+
+    digest = sha256()
+    for group in groups:
+        for row in group:
+            digest.update(json.dumps(row, default=data, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":")).encode("utf-8") + b"\n")
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pdf", type=Path)
+    parser.add_argument("--mode", choices=("full", "selective"), default="selective")
+    args = parser.parse_args()
+    with args.pdf.open("rb") as stream:
+        source_hash = file_digest(stream, "sha256").hexdigest()
+    start = perf_counter()
+    with open_note_source(args.pdf) as document:
+        scan = scan_note_geometry(document, mode=args.mode)
+        recognition_seconds = perf_counter() - start
+        recognition_peak = _peak_bytes()
+        contexts = []
+        tick = perf_counter()
+        for index in range(document.page_count):
+            extract_page(document, index, capture=contexts)
+        context_seconds = perf_counter() - tick
+    tick = perf_counter()
+    projection = project_notes(scan.pages, scan.diagnostics)
+    projection_seconds = perf_counter() - tick
+    tick = perf_counter()
+    reconstruction = reconstruct_projected(projection, tuple(contexts))
+    reconstruction_seconds = perf_counter() - tick
+    end_to_end_seconds = perf_counter() - start
+    peak = _peak_bytes()
+
+    # Hash after timing and peak sampling. The full mode has extra geometry on
+    # unrelated lines, so compare the shared layout and every requested line.
+    diag = scan.diagnostics
+    wanted = _requested_lines(diag)
+    ledger = reconstruction.ledger
+    print(json.dumps({
+        "mode": scan.mode, "fallback": scan.fallback, "source_sha256": source_hash,
+        "recognition_seconds": recognition_seconds, "recognition_peak_bytes": recognition_peak,
+        "end_to_end_seconds": end_to_end_seconds, "end_to_end_peak_bytes": peak,
+        "phases": dict(scan.phases) | {"m24_context": context_seconds, "b1": projection_seconds,
+                                      "b2b_ledger": reconstruction_seconds},
+        "pages": len(scan.pages), "raw_pages": scan.raw_pages,
+        "requested_offsets": scan.requested_offsets, "total_offsets": scan.total_offsets,
+        "counts": {"notes": len(diag.notes), "references": len(diag.references),
+                   "sections": len(diag.sections), "continuations": len(diag.continuations),
+                   "admitted": len(reconstruction.admitted), "excluded": len(reconstruction.excluded),
+                   "multipage": sum(len(n.segments) > 1 for n in diag.notes),
+                   "paragraphs": len(reconstruction.body.paragraphs)},
+        "digests": {
+            "diagnostics": _digest(diag.notes, diag.references, diag.sections, diag.continuations),
+            "layout": _digest(
+                ((p.page, p.width, p.height, p.native_text, p.separators, p.mapping_exact) for p in scan.pages),
+                ((l.page, l.block, l.line, l.text, l.bbox, l.size, l.spans, l.native_start, l.horizontal)
+                 for p in scan.pages for l in p.lines),
+            ),
+            "candidate_line_geometry": _digest(
+                ((l.page, l.block, l.line, l.geometry_acquired, l.quads)
+                 for p in scan.pages for l in p.lines if (l.block, l.line) in wanted.get(p.page, ())),
+            ),
+            "projection": _digest(projection.intervals, projection.decisions,
+                                  projection.references, projection.conflicts),
+            "reconstruction": _digest(
+                reconstruction.pages, (reconstruction.body,), reconstruction.batches,
+                reconstruction.boundaries, reconstruction.references, reconstruction.provenance,
+                reconstruction.coverage,
+            ),
+            "ledger": _digest(ledger.units.values(), ledger.stages.values(), ledger.operations),
+        },
+    }))
+
+
+if __name__ == "__main__":
+    main()

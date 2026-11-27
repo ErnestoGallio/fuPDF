@@ -840,3 +840,41 @@ Report changed admission counts, actual completion, independent controls and
 remaining limits in M25_2B_4A_REPORT.md. No general M24/caption/paragraph repair,
 automatic app/AI/multimodal/UI/IPC activation, PDF mutation, DOCX, new dependency,
 full suite/build/release/commit/merge/push or consolidation. Do not start B4b.
+
+## M26 — Lightweight textual review
+
+Start after the separately authorized local consolidation of M25.2b.1–4a and
+the textual review audit on the current branch. M25.2b.4b is superseded by M26.2.
+Each phase after M26.1 requires its own explicit task.
+
+### M26.1 — Selective geometry acquisition
+
+Promote audit prototype D to a reusable offline component and retain full
+acquisition for comparison and fallback. Reuse 4a, B1, B2b and the existing
+ledger. Target AT-SEL-01..04 and pertinent M25 regressions. Compare the sealed
+audit corpus and available additional controls. Measure recognition and the
+end-to-end path to separated paragraphs and ledger. Deliver M26_1_REPORT.md
+with targeted tests and diff check. Leave M26.1 work uncommitted.
+
+### M26.2 — Editorial reconstruction quality and uncertain notes
+
+Evaluate paragraph quality and define conservative treatment of uncertain notes
+with independently selected controls.
+
+### M26.3 — Heading and caption recognition
+
+Validate deterministic heading and caption hypotheses and their editorial roles.
+
+### M26.4 — Minimal JSON and batches
+
+Define the bounded textual payload and batching behavior over body and notes.
+
+### M26.5 — Rigorous correction localization
+
+Resolve correction targets only with exact native provenance and confirmed
+selection geometry, including ambiguity and stale-source rejection.
+
+### M26.6 — Application integration
+
+Integrate validated textual review behind explicit authorization and exercise
+application lifecycle and applicable interoperability gates.

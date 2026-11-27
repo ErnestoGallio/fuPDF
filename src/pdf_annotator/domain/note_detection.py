@@ -104,7 +104,7 @@ def _references(line: NativeLine, scope: str | None) -> list[ReferenceCandidate]
         if len(words) >= 3:
             evidence.append("prose_context")
         location = placement(line, start, end)
-        previous = line.quads[start - 1] if start else None
+        previous = line.quads[start - 1] if 0 < start <= len(line.quads) else None
         first = line.quads[start] if start < len(line.quads) else None
         point = previous[3] if previous else first[2] if first else None
         found.append(ReferenceCandidate(
@@ -269,7 +269,7 @@ def detect_notes(pages: tuple[PageEvidence, ...]) -> NoteDiagnostics:
                 evidence.append("paragraph_gap_hypothesis")
             if line.native_start is None:
                 evidence.append("native_text_mapping_unresolved")
-            if not all(placement(part).geometry_exact for part in content):
+            if any(part.geometry_acquired and not placement(part).geometry_exact for part in content):
                 evidence.append("partial_character_geometry")
             notes.append(NoteCandidate(
                 f"note:p{line.page}:b{line.block}:l{line.line}", "endnote" if end_info else "footnote",

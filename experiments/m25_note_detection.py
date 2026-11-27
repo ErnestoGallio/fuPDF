@@ -5,11 +5,14 @@ extracts on its main thread, and never opens a writable app session.
 """
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import pymupdf
     from pdf_annotator.domain.projected_boundaries import NativeM24Context
     from pdf_annotator.domain.structured_text import PageText
 
@@ -17,11 +20,10 @@ from pdf_annotator.domain.note_detection import detect_notes
 from pdf_annotator.domain.note_evidence import PageEvidence
 
 
-def read_evidence(source: Path, *, contexts: "list[NativeM24Context] | None" = None,
-                  ordinary: "list[PageText] | None" = None) -> tuple[PageEvidence, ...]:
-    """One standalone read-only PDF owner; shared by offline diagnostics."""
+@contextmanager
+def open_note_source(source: Path) -> "Iterator[pymupdf.Document]":
+    """Open one validated PDF for offline, read-only use on its owner thread."""
     import pymupdf
-    from pdf_annotator.worker.note_evidence import extract_note_evidence
 
     with pymupdf.open(source) as document:
         if (not document.is_pdf or document.is_encrypted or document.needs_pass
@@ -29,6 +31,15 @@ def read_evidence(source: Path, *, contexts: "list[NativeM24Context] | None" = N
             raise ValueError("Only unprotected PDF documents are supported")
         if document.is_repaired or not document.page_count:
             raise ValueError("Invalid PDF document")
+        yield document
+
+
+def read_evidence(source: Path, *, contexts: "list[NativeM24Context] | None" = None,
+                  ordinary: "list[PageText] | None" = None) -> tuple[PageEvidence, ...]:
+    """One standalone read-only PDF owner; shared by offline diagnostics."""
+    from pdf_annotator.worker.note_evidence import extract_note_evidence
+
+    with open_note_source(source) as document:
         pages = tuple(extract_note_evidence(document, index) for index in range(document.page_count))
         if contexts is not None:
             from pdf_annotator.worker.structured_text import extract_page
