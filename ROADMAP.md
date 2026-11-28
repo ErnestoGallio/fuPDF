@@ -844,8 +844,8 @@ full suite/build/release/commit/merge/push or consolidation. Do not start B4b.
 ## M26 — Lightweight textual review
 
 Start after the separately authorized local consolidation of M25.2b.1–4a and
-the textual review audit on the current branch. M25.2b.4b is superseded by M26.2.
-Each phase after M26.1 requires its own explicit task.
+the textual review audit on the current branch. Paragraph work considered for
+M25.2b.4b moves to M26.2b. Each phase requires its own explicit task.
 
 ### M26.1 — Selective geometry acquisition
 
@@ -856,10 +856,20 @@ audit corpus and available additional controls. Measure recognition and the
 end-to-end path to separated paragraphs and ledger. Deliver M26_1_REPORT.md
 with targeted tests and diff check. Leave M26.1 work uncommitted.
 
-### M26.2 — Editorial reconstruction quality and uncertain notes
+### M26.2a — Editorial handling of uncertain notes
 
-Evaluate paragraph quality and define conservative treatment of uncertain notes
-with independently selected controls.
+Consolidate M26.1 locally before changes. Target AT-UNC-01..04. Keep note
+identification, interval ownership and reference certainty independent.
+Separate bounded unlinked notes and verified prefixes of incomplete notes.
+Keep competing and uncertain intervals traceable in residual input.
+Validate on the seven M26.1 PDFs with sealed ranges and visual review, then
+repeat end-to-end measurements. Deliver M26_2A_REPORT.md and leave M26.2a
+changes uncommitted.
+
+### M26.2b — Paragraph reconstruction and reading order
+
+Evaluate body paragraph boundaries and reading order with independently
+selected controls. This phase does not start with M26.2a.
 
 ### M26.3 — Heading and caption recognition
 

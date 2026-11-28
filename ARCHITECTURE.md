@@ -688,10 +688,39 @@ projection and B2b reconstruction with the existing M24 native context and
 ledger. B2b still fails closed on an unavailable exact native binding. The
 mode is available offline without EditorialDocumentIR, app IPC or a new worker.
 
-M26.2–M26.6 are separate milestones for editorial quality and uncertainty,
+### M26.2a editorial ownership and uncertainty
+
+The existing detector still produces 4a note, reference and continuation
+hypotheses. B1 accepts an explicit versioned M26 policy while retaining the
+default M25 policy and its diagnostic contracts. Complete ownership uses the
+existing boundedness, native source and conflict checks. For a complete note
+lacking a reliable reference, an independent raised footnote label or verified
+endnote section can establish ownership. Each usable reference still requires a
+reciprocal, unique target and an exact B2b body position.
+
+Incomplete notes can own an initial prefix. A footnote first line requires a
+raised label, the existing relative body size and lane evidence, and either
+a supported reference or a nearby vector separator. An endnote first line
+requires the established section and either a raised label or a supported
+reference. Additional rows require
+consecutive same-block wrapping, compatible size, lane and font, and an
+uncontested whole native range. A fresh marker, a paragraph/list boundary,
+a new block/page or a conflict ends the prefix. Complete-status decisions and
+partial ownership are independent of the detector's candidate content.
+
+`NoteProjection.intervals` is the exclusive source partition and authoritative
+for separated text. Partial notes retain their original diagnostic candidates
+and an owned prefix count. Uncertain residual rows carry only native interval
+references, candidate identities and reasons. Tail pointers reuse the existing
+4a tail evidence and need no individual geometry. B2b validates the selected
+policy, proves that residual uncertainty is copied, and accounts for note
+ranges using the unchanged ledger and boundary rules. M25-only serializers
+and the editorial IR adapter require the M25 policy. The offline M26 benchmark
+can invoke either policy with full or selective acquisition.
+
+M26.2b covers paragraph quality and reading order. M26.3–M26.6 cover
 heading/caption recognition, minimal JSON/batching, rigorous localization,
-and application integration. M26.1 adds no transport, provenance index or
-correction target.
+and application integration respectively.
 
 ### 5.1 Intra-document priority classes
 

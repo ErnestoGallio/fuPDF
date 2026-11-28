@@ -48,6 +48,11 @@ class ProjectedReference:
     status: str
     reasons: tuple[str, ...]
 
+    @property
+    def usable(self) -> bool:
+        return (self.status == "mapped" and len(self.locations) == 1 and self.original.native_valid
+                and self.original.target_note_id is not None and self.original.target_admitted)
+
 
 @dataclass(frozen=True, slots=True)
 class ProjectedReconstruction:
@@ -216,8 +221,8 @@ def reconstruct_projected(projection: NoteProjection, contexts: tuple[NativeM24C
                           *, batch_characters: int = 12_000) -> ProjectedReconstruction:
     """Explicit experimental entry point. Ordinary M24 never calls this adapter."""
     validate_projection(projection)
-    if projection != project_notes(projection.original,projection.evidence):
-        raise ValueError("Projection does not match the unchanged admission policy")
+    if projection != project_notes(projection.original, projection.evidence, policy=projection.policy):
+        raise ValueError("Projection does not match its admission policy")
     _check_context(projection,contexts)
     plans,boundaries = plan_boundaries(projection,contexts)
     ledger = NormalizationLedger()
@@ -236,8 +241,9 @@ def reconstruct_projected(projection: NoteProjection, contexts: tuple[NativeM24C
 def validate_projected(result: ProjectedReconstruction) -> dict:
     """Full source accounting and provenance disjointness, never string removal."""
     original = validate_projection(result.projection)
-    if result.projection != project_notes(result.projection.original,result.projection.evidence):
-        raise ValueError("Projection does not match the unchanged admission policy")
+    projection = result.projection
+    if projection != project_notes(projection.original, projection.evidence, policy=projection.policy):
+        raise ValueError("Projection does not match its admission policy")
     if tuple(p.page for p in result.pages) != tuple(p.page for p in result.projection.original):
         raise ValueError("Projected pages differ from native source pages")
     _check_context(result.projection,tuple(NativeM24Context(result.ledger.sources[p.page],frozenset(),frozenset())
@@ -311,6 +317,11 @@ def validate_projected(result: ProjectedReconstruction) -> dict:
             covered = sum(max(0,min(b,y)-max(a,x)) for x,y in copied_ranges.get(loc.page,()))
             if covered != b-a:
                 raise ValueError("An excluded candidate was removed from residual input")
+    for interval in projection.uncertain:
+        page, a, b = interval.source.page, interval.source.start, interval.source.end
+        covered = sum(max(0,min(b,y)-max(a,x)) for x,y in copied_ranges.get(page,()))
+        if covered != b-a:
+            raise ValueError("Uncertain text was removed from residual input")
     resolver = NativeOriginResolver(result.ledger)
     for p,provenance in zip(result.body.paragraphs,result.provenance):
         if p.id != provenance.paragraph_id: raise ValueError("Paragraph provenance identity mismatch")

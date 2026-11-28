@@ -1,10 +1,13 @@
 """Explicit compact experiment diagnostic. No native glyph geometry dump."""
 from dataclasses import asdict
+from .note_projection import POLICY_VERSION
 from .normalization_ledger import ledger_diagnostic
 from .projected_reconstruction import ProjectedReconstruction, validate_projected
 
 
 def projected_payload(result: ProjectedReconstruction) -> dict:
+    if result.projection.policy != POLICY_VERSION:
+        raise ValueError("M25 diagnostics require the M25 projection policy")
     proof = validate_projected(result)
     notes = []
     for d in result.projection.decisions:

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 
 from .note_evidence import TEXT_SOURCE
+from .note_projection import POLICY_VERSION
 from .normalization_ledger import text_hash
 from .projected_reconstruction import ProjectedReconstruction, validate_projected
 from .structured_text import ExtractionIdentity
@@ -18,6 +19,8 @@ def _object(value: object) -> dict:
 
 def projected_fingerprint(source: ProjectedReconstruction) -> str:
     """Stream compact records; do not copy roots, glyph geometry or the graph."""
+    if source.projection.policy != POLICY_VERSION:
+        raise ValueError("EditorialDocumentIR requires the M25 projection policy")
     digest = sha256()
 
     def record(value: object) -> None:

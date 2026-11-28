@@ -5,7 +5,7 @@ from collections import Counter
 import json
 
 from .note_evidence import NativeLine, Placement, TEXT_SOURCE
-from .note_projection import NoteProjection, validate_projection
+from .note_projection import POLICY_VERSION, NoteProjection, validate_projection
 
 
 SCHEMA_VERSION = 1
@@ -30,6 +30,8 @@ def _locator(loc: Placement, lines: dict[tuple[int, int, int], NativeLine]) -> d
 def projection_payload(projection: NoteProjection, *, schema_version: int = 1) -> dict:
     if type(schema_version) is not int or schema_version != SCHEMA_VERSION:
         raise ValueError("Unsupported note projection schema version")
+    if projection.policy != POLICY_VERSION:
+        raise ValueError("M25 diagnostics require the M25 projection policy")
     coverage = validate_projection(projection)
     counts = Counter((l.page,l.block,l.line) for p in projection.original for l in p.lines)
     source_lines = {(l.page,l.block,l.line):l for p in projection.original for l in p.lines

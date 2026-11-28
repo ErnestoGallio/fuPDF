@@ -10,7 +10,7 @@ from time import perf_counter
 from typing import Any
 
 from experiments.m25_note_detection import open_note_source
-from pdf_annotator.domain.note_projection import project_notes
+from pdf_annotator.domain.note_projection import EDITORIAL_POLICY, POLICY_VERSION, project_notes
 from pdf_annotator.domain.projected_reconstruction import reconstruct_projected
 from pdf_annotator.worker.selective_note_evidence import _requested_lines, scan_note_geometry
 from pdf_annotator.worker.structured_text import extract_page
@@ -59,6 +59,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--mode", choices=("full", "selective"), default="selective")
+    parser.add_argument("--policy", choices=("m25", "m26"), default="m25")
     args = parser.parse_args()
     with args.pdf.open("rb") as stream:
         source_hash = file_digest(stream, "sha256").hexdigest()
@@ -73,7 +74,8 @@ def main() -> None:
             extract_page(document, index, capture=contexts)
         context_seconds = perf_counter() - tick
     tick = perf_counter()
-    projection = project_notes(scan.pages, scan.diagnostics)
+    policy = EDITORIAL_POLICY if args.policy == "m26" else POLICY_VERSION
+    projection = project_notes(scan.pages, scan.diagnostics, policy=policy)
     projection_seconds = perf_counter() - tick
     tick = perf_counter()
     reconstruction = reconstruct_projected(projection, tuple(contexts))
@@ -86,7 +88,7 @@ def main() -> None:
     diag = scan.diagnostics
     wanted = _requested_lines(diag)
     ledger = reconstruction.ledger
-    print(json.dumps({
+    result = {
         "mode": scan.mode, "fallback": scan.fallback, "source_sha256": source_hash,
         "recognition_seconds": recognition_seconds, "recognition_peak_bytes": recognition_peak,
         "end_to_end_seconds": end_to_end_seconds, "end_to_end_peak_bytes": peak,
@@ -119,7 +121,14 @@ def main() -> None:
             ),
             "ledger": _digest(ledger.units.values(), ledger.stages.values(), ledger.operations),
         },
-    }))
+    }
+    if policy == EDITORIAL_POLICY:
+        result["policy"] = policy
+        result["counts"].update(partial_notes=len(projection.partial),
+                                uncertain_intervals=len(projection.uncertain),
+                                usable_references=sum(r.usable for r in reconstruction.references))
+        result["digests"]["editorial_ownership"] = _digest(projection.partial, projection.uncertain)
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

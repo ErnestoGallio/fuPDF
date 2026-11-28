@@ -339,9 +339,17 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   slots. Keep full acquisition available as a diagnostic reference and as a
   conservative fallback. Reuse M25.2b.4a, B1 and B2b with the existing
   NormalizationLedger. EditorialDocumentIR remains optional.
-- **M26.2 — Editorial reconstruction quality and uncertain notes.** Review body
-  paragraph boundaries and the treatment of notes with unresolved ownership or
-  editorial completeness.
+- **M26.2a — Editorial handling of uncertain notes.** Independently establish
+  note identification, ownership of native intervals and reliable references.
+  Separate complete notes with supported delimitations even if their reference
+  is absent or unresolved. For incomplete notes, separate only a supported
+  initial portion and preserve the incomplete state. Preserve competing and
+  insufficiently supported intervals in the residual with local uncertainty
+  and exact native ranges. Use a link only when reciprocal, unique and mapped
+  back to the projected text. Preserve exact native coverage and exclusive
+  ownership through B1, B2b and the existing ledger.
+- **M26.2b — Paragraph reconstruction and reading order.** Review the quality
+  of paragraph boundaries and reading order separately from note ownership.
 - **M26.3 — Heading and caption recognition.** Add separately validated
   recognition of headings and captions.
 - **M26.4 — Minimal JSON and batches.** Define the bounded text-only batch
@@ -351,9 +359,10 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-Only M26.1 is authorized here. It preserves editorial paragraph behavior,
-uses the existing provenance machinery and leaves the UI and multimodal review
-unchanged. It adds no classifier, correction localization or DOCX functionality.
+M26.1 and M26.2a are explicit offline routes. The historical M25 policy and
+diagnostics remain available. M26.2a changes the intervals available to the
+existing paragraph reconstruction and preserves its rules. M26.2b and later
+phases require separate authorization.
 
 ### 3.1 PyMuPDF concurrency rule
 

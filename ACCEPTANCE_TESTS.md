@@ -1333,6 +1333,28 @@ Run targeted regressions and whitespace checks. M26.1 is offline and introduces
 no application review mode. Later acceptance gates are scoped to their own
 milestones in the roadmap.
 
+## M26.2a — Editorial handling of uncertain notes
+
+**AT-UNC-01 — Independent decisions.** Verify complete linked and complete
+unlinked notes, incomplete notes with a supported prefix, and unowned residual
+uncertainty. Cover absent and ambiguous links, repeated numbering, false
+markers, typography, autonomous bibliographies and contested ranges.
+
+**AT-UNC-02 — Native accounting.** Validate whole native ranges, exclusivity,
+reversibility, residual retention and source identities through B1/B2b and the
+ledger. Check usable links separately from mapped but unresolved markers.
+Use the existing detector, and compare both acquisition modes.
+
+**AT-UNC-03 — Editorial corpus.** Seal the M26.1 baseline and manual native ranges
+for the nine known incomplete notes and essays 58/59. Preserve previous
+ground truth, verify cases 20/27 and multipage notes, compare all seven source
+PDFs and inspect each newly separated interval visually. Report retained
+uncertainty and any false attribution against the visual evidence.
+
+**AT-UNC-04 — Targeted regression and cost.** Run pertinent note, projection,
+ledger and geometry tests. Measure end-to-end at least on development,
+historical, essays and a negative control. Check the working-tree diff.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

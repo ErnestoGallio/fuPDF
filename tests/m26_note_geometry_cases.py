@@ -5,7 +5,7 @@ from dataclasses import replace
 import pymupdf
 import pytest
 
-from pdf_annotator.domain.note_projection import project_notes
+from pdf_annotator.domain.note_projection import EDITORIAL_POLICY, project_notes
 from pdf_annotator.domain.projected_reconstruction import reconstruct_projected
 from pdf_annotator.worker import note_evidence, selective_note_evidence as selective
 from pdf_annotator.worker.structured_text import extract_page
@@ -92,6 +92,32 @@ def test_contested_continuation_is_hydrated_without_assigning_an_owner():
     assert len(hypothesis.note_candidates) == 2 and hypothesis.status == "unresolved"
     assert all(location.geometry_exact for location in hypothesis.lines)
     assert all(len(note.segments) == 1 for note in light.diagnostics.notes)
+
+
+def test_editorial_policy_uses_the_same_ownership_with_selective_and_full_geometry(samples):
+    with pymupdf.open(samples / "content" / "consecutive_notes.pdf") as document:
+        selective, full = scan_both(document)
+        contexts = []
+        for index in range(document.page_count):
+            extract_page(document, index, capture=contexts)
+    projections = [project_notes(scan.pages, scan.diagnostics, policy=EDITORIAL_POLICY)
+                   for scan in (selective, full)]
+    assert replace(projections[0], original=full.pages) == projections[1]
+    assert any(d.admitted and not d.reliable_reference_ids for d in projections[0].decisions)
+    light, reference = [reconstruct_projected(projection, tuple(contexts)) for projection in projections]
+    assert light.body == reference.body and vars(light.ledger) == vars(reference.ledger)
+
+
+def test_editorial_policy_can_keep_the_anchored_prefix_of_an_incomplete_endnote(samples):
+    with pymupdf.open(samples / "notes" / "chapter_endnotes.pdf") as document:
+        scan, _ = scan_both(document)
+    first, second = scan.diagnostics.notes
+    assert first.proposed_type == "endnote" and scan.diagnostics.sections[0].status == "recognizable"
+    diag = replace(scan.diagnostics, notes=(replace(first, content_integrity="potentially_partial"), second))
+    result = project_notes(scan.pages, diag, policy=EDITORIAL_POLICY)
+    partial, = [p for p in result.partial if p.note_id == first.id]
+    assert partial.initial_lines == 1
+    assert any(r.target_note_id == first.id and r.target_admitted for r in result.references)
 
 
 def test_no_text_pages_keep_their_native_page_numbers():

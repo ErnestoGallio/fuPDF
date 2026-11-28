@@ -1,11 +1,15 @@
 """Reversible native-text ownership hypotheses. Never normalizes or edits text."""
 
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
 
-from .note_content import EDITORIAL_TAIL_UNRESOLVED, key, raised_label
-from .note_detection import _label  # reuse the recognizer's marker convention only
+from .note_content import (
+    EDITORIAL_TAIL_UNRESOLVED, editorial_start_supported, key, possible_editorial_tails,
+    raised_label, supported_wrapped_note_line,
+)
+from .note_detection import _label, _start
 from .note_evidence import (
     NativeLine, NoteCandidate, NoteDiagnostics, PageEvidence, Placement,
     ReferenceCandidate, TEXT_SOURCE, placement,
@@ -14,6 +18,7 @@ from .note_links import allows_link, eligible_note
 
 
 POLICY_VERSION = "m25.2b.4a-conservative-v2"
+EDITORIAL_POLICY = "m26.2a-editorial-v1"
 _HARD = frozenset({"repeated_text_possible_footer", "possible_formula",
     "possible_monospaced_listing", "possible_exercise_placeholder",
     "native_text_mapping_unresolved", "candidate_within_bibliography_section",
@@ -21,6 +26,9 @@ _HARD = frozenset({"repeated_text_possible_footer", "possible_formula",
 _BOUNDARIES = frozenset({"next_editorial_note_boundary", "closed_short_tail"})
 _CONTINUATION = frozenset({"unfinished_previous_tail", "same_font_size_and_lane"})
 _NEGATIVE = _HARD | {"possible_bibliographic_entry", "possible_numbered_list", "partial_character_geometry"}
+_LINK_ONLY = frozenset({"related_reference_not_reliable", "reliable_reference_missing"})
+_INCOMPLETE = frozenset({"content_not_bounded", "delimitation_evidence_missing",
+                         "editorial_completeness_unresolved", "continuation_ownership_unresolved"})
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -76,6 +84,19 @@ class PageCoverage:
 
 
 @dataclass(frozen=True, slots=True)
+class PartialNote:
+    note_id: str
+    initial_lines: int
+
+
+@dataclass(frozen=True, slots=True)
+class UncertainResidual:
+    source: NativeInterval
+    note_ids: tuple[str, ...]
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class NoteProjection:
     original: tuple[PageEvidence, ...]
     evidence: NoteDiagnostics
@@ -84,6 +105,8 @@ class NoteProjection:
     references: tuple[SemanticReference, ...]
     conflicts: tuple[ProjectionConflict, ...]
     policy: str = POLICY_VERSION
+    partial: tuple[PartialNote, ...] = ()
+    uncertain: tuple[UncertainResidual, ...] = ()
 
 
 class _Source:
@@ -223,13 +246,103 @@ def _reference_reasons(ref: ReferenceCandidate, source: _Source) -> set[str]:
     return reasons
 
 
-def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics) -> NoteProjection:
+def _editorial_selection(
+    note: NoteCandidate, source: _Source, failures: set[str], reliable: list[str],
+    blocked: set[NativeInterval],
+) -> tuple[int, bool]:
+    if not failures:
+        return len(note.content), False
+    ownership_failures = failures - _LINK_ONLY
+    if ownership_failures - (_INCOMPLETE | {"ownership_conflict", "reference_must_remain_residual"}):
+        return 0, False
+    first_loc = note.content[0]  # B1 has already checked content and label provenance.
+    first = source.lines[(first_loc.page, first_loc.block, first_loc.line)]
+    raised = raised_label(first, note.label_placement.line_range[1])
+    if not ownership_failures:
+        return (len(note.content), False) if raised or note.proposed_type == "endnote" else (0, False)
+    if not ownership_failures.intersection(_INCOMPLETE) or not first.horizontal or source.interval(first_loc) in blocked:
+        return 0, False
+    anchored = (raised and (bool(reliable) or "near_horizontal_separator" in note.evidence)
+                if note.proposed_type == "footnote" else raised or bool(reliable))
+    if not anchored:
+        return 0, False
+
+    # The foot area or verified section independently anchors the first row.
+    # Even inside the candidate, only consecutive typographically compatible
+    # wraps extend this prefix. Stop at a fresh label, boundary or rival claim.
+    count = 1
+    previous = first
+    boundaries = set(note.paragraph_starts) | set(note.internal_list_items)
+    for index, loc in enumerate(note.content[1:], 1):
+        line = source.lines[(loc.page, loc.block, loc.line)]
+        if (index in boundaries or source.interval(loc) in blocked or _start(line)
+                or not supported_wrapped_note_line(first, previous, line)):
+            break
+        count += 1
+        previous = line
+    return count, True
+
+
+def _uncertain_residual(
+    source: _Source, diagnostics: NoteDiagnostics, selections: dict[str, int],
+    assigned: dict[int, list[OwnedInterval]],
+) -> tuple[UncertainResidual, ...]:
+    claims: dict[NativeInterval, tuple[set[str], set[str]]] = {}
+    # Whole source rows are retained or owned. Key the residual facts by the
+    # original interval, allowing several hypotheses without text duplication.
+    owned = {item.source for rows in assigned.values() for item in rows}
+
+    def record(loc: Placement, ids: tuple[str, ...], reason: str) -> None:
+        if source.valid(loc, whole_line=True):
+            interval = source.interval(loc)
+            if interval not in owned:
+                owners, reasons = claims.setdefault(interval, (set(), set()))
+                owners.update(ids)
+                reasons.add(reason)
+
+    starts: dict[int, set[tuple[int, int, int]]] = {}
+    row_indices = {key(line): i for page in source.pages.values() for i, line in enumerate(page.lines)}
+    logical = {n.logical_id: n.id for n in diagnostics.notes}
+    for note in diagnostics.notes:
+        if note.content:
+            loc = note.content[0]
+            line_key = (loc.page, loc.block, loc.line)
+            if line_key in source.lines and editorial_start_supported(note, source.lines):
+                starts.setdefault(note.page, set()).add(line_key)
+    for note in diagnostics.notes:
+        count = selections[note.id]
+        for loc in note.content[count:]:
+            record(loc, (note.id,), "unseparated_note_content")
+        if (not note.content or EDITORIAL_TAIL_UNRESOLVED not in note.integrity_evidence
+                or not all(source.valid(loc, whole_line=True) for loc in (note.content[0], note.content[-1]))):
+            continue
+        first_loc, last_loc = note.content[0], note.content[-1]
+        first = source.lines[(first_loc.page, first_loc.block, first_loc.line)]
+        last = source.lines[(last_loc.page, last_loc.block, last_loc.line)]
+        following = source.pages[last.page].lines[row_indices[key(last)] + 1:]
+        for line in possible_editorial_tails(first, last, following, starts.get(last.page, set())):
+            record(placement(line), (note.id,), "possible_editorial_tail")
+    valid_ids = set(selections)
+    for hypothesis in diagnostics.continuations:
+        ids = tuple(n for candidate in hypothesis.note_candidates
+                    if (n := logical.get(candidate, candidate)) in valid_ids)
+        for loc in hypothesis.lines:
+            record(loc, ids, "contested_continuation")
+    return tuple(UncertainResidual(span, tuple(sorted(ids)), tuple(sorted(reasons)))
+                 for span, (ids, reasons) in sorted(claims.items()))
+
+
+def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics,
+                  *, policy: str = POLICY_VERSION) -> NoteProjection:
     """Partition native characters; all competing claims block every claimant.
 
     A note owns only its verified whole native line ranges, including its label
     and internal spaces. Inter-line separators (LF/CRLF/gaps) remain residual.
     This rule never manufactures a joined note string or normalizes whitespace.
     """
+    if policy not in (POLICY_VERSION, EDITORIAL_POLICY):
+        raise ValueError("Unsupported projection policy")
+    editorial = policy == EDITORIAL_POLICY
     source = _Source(pages)
     _unique_ids(diagnostics.notes, "note")
     _unique_ids(diagnostics.references, "reference")
@@ -238,6 +351,10 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
     refs = sorted(diagnostics.references, key=lambda r: r.id)
     reasons = {n.id: _note_reasons(n, source, diagnostics) for n in notes}
     ref_reasons = {r.id: _reference_reasons(r, source) for r in refs}
+    if editorial:
+        for ref in refs:
+            if any(target not in reasons for target in ref.note_candidates):
+                ref_reasons[ref.id].add("reference_target_unavailable")
     reliable = {n.id: [] for n in notes}
     conflicts = set()
     logical = Counter(n.logical_id for n in notes if n.logical_id)
@@ -252,6 +369,8 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
             bad = set(ref_reasons[r.id])
             if r.note_candidates != (n.id,) or r.label != n.label:
                 bad.add("reference_target_or_label_mismatch")
+            if editorial and r.id not in n.reference_candidates:
+                bad.add("reference_backlink_missing")
             if (not n.content or "content_provenance_invalid" in reasons[n.id]
                     or not source.valid(r.visible_label) or not eligible_note(r, n, source.order)):
                 bad.add("reference_position_not_supported")
@@ -262,10 +381,21 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
                 reliable[n.id].append(r.id)
         if not reliable[n.id]:
             reasons[n.id].add("reliable_reference_missing")
+    if editorial:
+        # A contradictory backlink from a later candidate can invalidate a
+        # reference already seen above. Use only the final reciprocal evidence.
+        for note_id, links in reliable.items():
+            accepted = [link for link in links if not ref_reasons[link]]
+            if accepted != links:
+                reliable[note_id] = accepted
+                reasons[note_id].add("related_reference_not_reliable")
+                if not accepted:
+                    reasons[note_id].add("reliable_reference_missing")
 
     # Include plausible claims from rejected candidates as well: confidence may
     # not decide which overlapping candidate owns text. Never pick the first.
     claims = []
+    blocked: set[NativeInterval] = set()
     for n in notes:
         for p in n.content:
             span = source.interval(p)
@@ -280,6 +410,8 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
             conflicts.add(ProjectionConflict("note_range_overlap", tuple(sorted({owner,other})), source=overlap))
             reasons[owner].add("ownership_conflict")
             reasons[other].add("ownership_conflict")
+            if editorial:
+                blocked.update((a, b))
     for span, owner in claims:
         for r in refs:
             marker = source.interval(r.visible_label)
@@ -287,6 +419,8 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
                 overlap = NativeInterval(span.page,max(marker.start,span.start),min(marker.end,span.end))
                 conflicts.add(ProjectionConflict("reference_text_claim", (owner,), (r.id,), overlap))
                 reasons[owner].add("reference_must_remain_residual")
+                if editorial:
+                    blocked.add(span)
         for c in diagnostics.continuations:
             for loc in c.lines:
                 disputed = source.interval(loc)
@@ -294,18 +428,34 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
                     overlap = NativeInterval(span.page,max(disputed.start,span.start),min(disputed.end,span.end))
                     conflicts.add(ProjectionConflict("unresolved_continuation_claim", (owner,), source=overlap))
                     reasons[owner].add("ownership_conflict")
+                    if editorial:
+                        blocked.add(span)
 
-    decisions = tuple(ProjectionDecision(n, not reasons[n.id], tuple(sorted(reasons[n.id])),
-        tuple(reliable[n.id]), tuple(sorted(set(n.evidence) - _NEGATIVE)),
-        tuple(sorted(set(n.evidence).intersection(_NEGATIVE)))) for n in notes)
+    decisions, selected, partial = [], {}, []
+    for n in notes:
+        failures = reasons[n.id]
+        if editorial:
+            count, incomplete = _editorial_selection(n, source, failures, reliable[n.id], blocked)
+        else:
+            count, incomplete = (0 if failures else len(n.content)), False
+        selected[n.id] = count
+        if incomplete:
+            partial.append(PartialNote(n.id, count))
+        if count and not incomplete:
+            failures = set()
+        decisions.append(ProjectionDecision(n, bool(count), tuple(sorted(failures)),
+            tuple(reliable[n.id]), tuple(sorted(set(n.evidence) - _NEGATIVE)),
+            tuple(sorted(set(n.evidence).intersection(_NEGATIVE)))))
     admitted = {d.note.id for d in decisions if d.admitted}
     assigned = {}
     for d in decisions:
         if d.admitted:
+            remaining = selected[d.note.id]
             for i, segment in enumerate(d.note.segments):
-                for loc in segment.lines:
+                for loc in segment.lines[:remaining]:
                     span = source.interval(loc)
                     assigned.setdefault(span.page, []).append(OwnedInterval(span, d.note.id, i))
+                remaining -= min(remaining, len(segment.lines))
     intervals = []
     for page in pages:
         cursor = 0
@@ -321,9 +471,10 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
         r.note_candidates[0] if not ref_reasons[r.id] else None,
         bool(not ref_reasons[r.id] and r.note_candidates[0] in admitted),
         tuple(sorted(ref_reasons[r.id]))) for r in refs)
-    result = NoteProjection(pages, diagnostics, tuple(intervals), decisions, semantic,
+    result = NoteProjection(pages, diagnostics, tuple(intervals), tuple(decisions), semantic,
         tuple(sorted(conflicts, key=lambda c: (c.kind,c.note_ids,c.reference_ids,
-                     c.source or NativeInterval(0,0,0)))))
+                     c.source or NativeInterval(0,0,0)))), policy, tuple(partial),
+        _uncertain_residual(source, diagnostics, selected, assigned) if editorial else ())
     validate_projection(result)
     return result
 
@@ -331,7 +482,8 @@ def project_notes(pages: tuple[PageEvidence, ...], diagnostics: NoteDiagnostics)
 def validate_projection(projection: NoteProjection) -> tuple[PageCoverage, ...]:
     """Detect gaps, overlaps, wrong owners and semantic-reference consumption."""
     source = _Source(projection.original)
-    if projection.policy != POLICY_VERSION:
+    if (projection.policy not in (POLICY_VERSION, EDITORIAL_POLICY)
+            or projection.policy == POLICY_VERSION and (projection.partial or projection.uncertain)):
         raise ValueError("Unsupported projection policy")
     _unique_ids(projection.evidence.notes, "note")
     _unique_ids(projection.evidence.references, "reference")
@@ -345,14 +497,24 @@ def validate_projection(projection: NoteProjection) -> tuple[PageCoverage, ...]:
             or {r.reference.id for r in projection.references} != set(references)
             or any(r.reference != references[r.reference.id] for r in projection.references)):
         raise ValueError("Projection does not preserve semantic references")
+    partial = {item.note_id: item.initial_lines for item in projection.partial}
+    decisions = {d.note.id: d for d in projection.decisions}
+    if len(partial) != len(projection.partial) or any(
+        note_id not in decisions or not decisions[note_id].admitted
+        or type(count) is not int or not 0 < count <= len(decisions[note_id].note.content)
+        for note_id, count in partial.items()
+    ):
+        raise ValueError("Invalid partial note ownership")
     expected = []
     for d in projection.decisions:
         if d.admitted:
+            remaining = partial.get(d.note.id, len(d.note.content))
             for i, s in enumerate(d.note.segments):
-                for loc in s.lines:
+                for loc in s.lines[:remaining]:
                     if not source.valid(loc, whole_line=True):
                         raise ValueError("Admitted content has invalid provenance")
                     expected.append(OwnedInterval(source.interval(loc),d.note.id,i))
+                remaining -= min(remaining, len(s.lines))
     actual = [p for p in projection.intervals if p.note_id is not None]
     if sorted(actual, key=lambda p:p.source) != sorted(expected, key=lambda p:p.source):
         raise ValueError("Projection owners differ from admitted note segments")
@@ -361,6 +523,17 @@ def validate_projection(projection: NoteProjection) -> tuple[PageCoverage, ...]:
     if any(type(p.source.page) is not int or p.source.page not in source.pages
            for p in projection.intervals):
         raise ValueError("Projection interval page unavailable")
+    if projection.uncertain:
+        starts = [(p.source.page, p.source.start) for p in projection.intervals]
+        if [item.source for item in projection.uncertain] != sorted({item.source for item in projection.uncertain}):
+            raise ValueError("Uncertain residual intervals are not unique and ordered")
+        for item in projection.uncertain:
+            index = bisect_right(starts, (item.source.page, item.source.start)) - 1
+            retained = projection.intervals[index] if index >= 0 else None
+            if (retained is None or retained.note_id is not None or not item.reasons
+                    or not set(item.note_ids) <= originals.keys() or retained.source.page != item.source.page
+                    or not retained.source.start <= item.source.start < item.source.end <= retained.source.end):
+                raise ValueError("Uncertain interval is outside the residual source")
     coverage = []
     for page in projection.original:
         cursor = 0

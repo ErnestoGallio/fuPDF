@@ -1,5 +1,6 @@
 """Contextual boundaries and conservative physical continuation of note content."""
 
+from collections.abc import Iterator
 from dataclasses import replace
 import re
 
@@ -103,6 +104,28 @@ def editorial_start_supported(note: NoteCandidate, source: dict) -> bool:
             or note.label.isdecimal() and {"near_horizontal_separator","smaller_than_body"}.issubset(note.evidence))
 
 
+def possible_editorial_tails(first: NativeLine, last: NativeLine, following: tuple[NativeLine, ...],
+                             starts: set[tuple[int, int, int]]) -> Iterator[NativeLine]:
+    """Yield plausible residual tail rows up to a separately supported start."""
+    for line in following:
+        if not line.text.strip() or not _lane(first, line) or line.bbox[1] <= last.bbox[1]:
+            continue
+        if key(line) in starts:
+            break
+        if (_compatible(first, line) and not re.fullmatch(r"\s*\d+\s*", line.text)
+                and (len(line.text.split()) >= 3
+                     or .5 * last.size <= line.bbox[1] - last.bbox[1] <= 3.2 * last.size)):
+            yield line
+
+
+def supported_wrapped_note_line(first: NativeLine, previous: NativeLine, line: NativeLine) -> bool:
+    """Recognize a same-block physical wrap inside an independently anchored note."""
+    return (key(line) == (previous.page, previous.block, previous.line + 1)
+            and _compatible(first, line)
+            and .5 * first.size <= line.bbox[1] - previous.bbox[1] <= 1.8 * first.size
+            and not paragraph_boundary(previous, line, first))
+
+
 def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, ...]
                         ) -> tuple[list[NoteCandidate], tuple[ContinuationHypothesis, ...]]:
     """Attach only uniquely supported foot-area prefixes on the next page.
@@ -196,6 +219,12 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
                                  original_text=note.original_text + "\n" + "\n".join(l.text for l in group))
             owned.update(key(l) for l in group)
 
+    supported = {note.id for note in current if editorial_start_supported(note, source)}
+    starts: dict[int, set[tuple[int, int, int]]] = {}
+    for note in current:
+        if note.id in supported:
+            loc = note.content[0]
+            starts.setdefault(note.page, set()).add((loc.page, loc.block, loc.line))
     result = []
     for i, note in enumerate(current):
         content = [source[(p.page, p.block, p.line)] for p in note.content]
@@ -220,7 +249,7 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
         next_note = any(n.id != note.id and n.page == last.page
                         and n.content[0].bbox[1] > last.bbox[1]
                         and _lane(content[0], source[(n.page,n.content[0].block,n.content[0].line)])
-                        and editorial_start_supported(n,source) for n in current)
+                        and n.id in supported for n in current)
         terminal = last.text.rstrip().endswith((".", "!", "?", "»", '"'))
         footer = any(re.fullmatch(r"\s*\d+\s*", l.text) and l.bbox[1] > last.bbox[1]
                      for l in last_page.lines)
@@ -232,20 +261,8 @@ def reconstruct_content(notes: list[NoteCandidate], pages: tuple[PageEvidence, .
         # Short rows and rows claimed by a weak competing candidate can still
         # be an unresolved editorial tail; neither may certify completeness.
         last_index = next(j for j,l in enumerate(last_page.lines) if key(l) == key(last))
-        starts = {key(source[(n.page,n.content[0].block,n.content[0].line)]):n
-                  for n in current if n.page == last.page and n.id != note.id}
-        possible_tail = False
-        for line in last_page.lines[last_index+1:]:
-            if not line.text.strip() or not _lane(content[0],line) or line.bbox[1] <= last.bbox[1]:
-                continue
-            candidate = starts.get(key(line))
-            if candidate is not None and editorial_start_supported(candidate,source):
-                break
-            if (_compatible(content[0],line) and not re.fullmatch(r"\s*\d+\s*",line.text)
-                    and (len(line.text.split()) >= 3
-                         or .5*last.size <= line.bbox[1]-last.bbox[1] <= 3.2*last.size)):
-                possible_tail = True
-                break
+        possible_tail = next(possible_editorial_tails(content[0], last, last_page.lines[last_index + 1:],
+                                                     starts.get(last.page, set())), None) is not None
         integrity, evidence = "undetermined", ["no_absolute_completeness_claim"]
         if i in uncertain:
             integrity, evidence = "potentially_partial", ["continuation_ownership_unresolved"]

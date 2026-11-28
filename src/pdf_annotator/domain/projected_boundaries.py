@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import re
 
 from .note_evidence import NativeLine, PageEvidence
-from .note_projection import NoteProjection
+from .note_projection import NativeInterval, NoteProjection
 from .normalization_ledger import NativeTextSource
 
 
@@ -98,6 +98,12 @@ def plan_boundaries(projection: NoteProjection, contexts: tuple[NativeM24Context
     raw,retained = {},{}
     protected_lines = {(p.page,p.block,p.line) for d in projection.decisions if not d.admitted
                        for p in d.note.content}
+    uncertain = {item.source for item in projection.uncertain}
+    if uncertain:
+        protected_lines.update((line.page, line.block, line.line)
+            for page in projection.original for line in page.lines
+            if line.native_start is not None
+            and NativeInterval(page.page, line.native_start, line.native_start + len(line.text)) in uncertain)
     for p in projection.original:
         owned = [i for i in projection.intervals if i.source.page == p.page and i.note_id is not None]
         raw[p.page],retained[p.page] = _zones(p,owned,protected_lines)
