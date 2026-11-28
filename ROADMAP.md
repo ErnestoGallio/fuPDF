@@ -868,8 +868,12 @@ changes uncommitted.
 
 ### M26.2b — Paragraph reconstruction and reading order
 
-Evaluate body paragraph boundaries and reading order with independently
-selected controls. This phase does not start with M26.2a.
+Consolidate M26.2a locally before editing. Target AT-LAYOUTTEXT-01..04.
+Seal the seven-PDF baseline and manually annotated development and reserved
+cases. Offer explicit offline editorial boundaries and supported local moves
+with B2b and the ledger. Preserve M26.2a note decisions, selective acquisition,
+historical callers and the existing normalizer. Record visual results, parity,
+provenance and performance in M26_2B_REPORT.md. Leave M26.2b uncommitted.
 
 ### M26.3 — Heading and caption recognition
 

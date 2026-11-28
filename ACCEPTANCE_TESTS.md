@@ -1355,6 +1355,29 @@ uncertainty and any false attribution against the visual evidence.
 ledger and geometry tests. Measure end-to-end at least on development,
 historical, essays and a negative control. Check the working-tree diff.
 
+## M26.2b — Editorial paragraph reconstruction and reading order
+
+**AT-LAYOUTTEXT-01 — Boundaries and continuity.** Use exact native rows to
+check indented paragraph starts, true wraps, an autonomous block, a reopened
+gap after a separated note, retained folios, a blank page barrier and a
+discretionary cross-page hyphen. Test against unnecessary joins and splits.
+
+**AT-LAYOUTTEXT-02 — Reading order and provenance.** Move a supported late
+heading and an intervening folio with exact source binding. Preserve ordering
+for unresolved parallel tracks. Validate the copy-only ledger permutation,
+paragraph source coverage, synthetic separators and reference mappings.
+Keep old M24/M25 and M26.2a entry points and note ownership unchanged.
+
+**AT-LAYOUTTEXT-03 — Editorial comparison.** Seal manual native boundaries
+and order pairs before implementation. Recheck the diagnosed cases and
+reserved controls on the seven PDFs, inspect changed areas visually and report
+local errors and limits separately from coverage and digests.
+
+**AT-LAYOUTTEXT-04 — Operational scope.** Verify full versus selective equality,
+preserve note and uncertain interval identities, and measure end-to-end cost on
+development, historical, essays and a negative control. Run targeted tests
+and whitespace checks.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

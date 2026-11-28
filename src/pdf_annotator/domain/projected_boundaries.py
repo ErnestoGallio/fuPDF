@@ -92,7 +92,9 @@ def _carry(left: NativeLine | None, right: NativeLine | None, context: NativeM24
     return True,("unfinished_unconfirmed_tail","compatible_native_typography","unindented_lowercase_continuation")
 
 
-def plan_boundaries(projection: NoteProjection, contexts: tuple[NativeM24Context, ...]
+def plan_boundaries(projection: NoteProjection, contexts: tuple[NativeM24Context, ...], *,
+                    editorial_edges: dict[int, tuple[bool, tuple[str, ...]]] | None = None,
+                    editorial_joins: dict[int, frozenset[int]] | None = None,
                     ) -> tuple[tuple[PageBoundaryPlan, ...], tuple[BoundaryDecision, ...]]:
     """Internal gaps always split; page-edge carry requires positive support."""
     raw,retained = {},{}
@@ -111,10 +113,12 @@ def plan_boundaries(projection: NoteProjection, contexts: tuple[NativeM24Context
     for left,right in zip(projection.original,projection.original[1:]):
         tail = bool(raw[left.page] and raw[left.page][-1].end == len(left.native_text))
         head = bool(raw[right.page] and raw[right.page][0].start == 0)
-        if not (tail or head):
+        override = editorial_edges.get(left.page) if editorial_edges else None
+        if not (tail or head or override):
             continue
-        yes,reasons = _carry(retained[left.page][-1] if retained[left.page] else None,
-                             retained[right.page][0] if retained[right.page] else None,contexts[left.page-1])
+        yes,reasons = override or _carry(retained[left.page][-1] if retained[left.page] else None,
+                                         retained[right.page][0] if retained[right.page] else None,
+                                         contexts[left.page-1])
         if yes:
             carry.add(left.page)
         elif retained[left.page]:
@@ -134,13 +138,16 @@ def plan_boundaries(projection: NoteProjection, contexts: tuple[NativeM24Context
                 disposition,reasons,uncertain = "open_page_tail",("supported_page_continuation",),False
             elif z.end == len(p.native_text):
                 disposition,reasons,uncertain = "hard_page_tail",("conservative_structural_end",),True
+            elif editorial_joins and z.start in editorial_joins.get(p.page, ()):
+                disposition,reasons,uncertain = "open_internal_gap",("adjacent_prose_across_native_note",),False
             else:
                 disposition,reasons,uncertain = "hard_internal_gap",("excluded_native_region_is_barrier",),True
             zones.append(ExclusionZone(z.start,z.end,z.note_ids,disposition,reasons,uncertain))
         if p.page in force_end and not (zones and zones[-1].end == len(p.native_text)):
             start = retained[p.page][-1].native_start+len(retained[p.page][-1].text)
             zones.append(ExclusionZone(start,len(p.native_text),(),"hard_page_tail",
-                                       ("following_page_starts_with_exclusion",),True))
+                ("explicit_editorial_page_boundary",) if editorial_edges and p.page in editorial_edges else
+                ("following_page_starts_with_exclusion",),True))
         plans.append(PageBoundaryPlan(p.page,tuple(zones)))
         decisions.extend(BoundaryDecision(p.page,z.start,z.end,z.disposition,z.note_ids,z.reasons,z.uncertain)
                          for z in zones)

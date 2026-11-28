@@ -140,6 +140,9 @@ class ParagraphReconstructionTrace:
         self.ledger.emit(self.join,"lf_is_structural_delimiter",(TextRange(self.pages[page],offset,offset+1),),
                          TextRange(self.sink,0,0),"exclude")
 
+    def discretionary_hyphen(self, page: int, start: int, end: int) -> None:
+        self.writer.remove(self.pages[page], start, end, "cross_page_discretionary_hyphen")
+
     def finish(self, text: str, paragraph_id: int | None) -> None:
         if self.writer.cursor != len(text):
             raise ValueError("Paragraph reconstruction trace length differs from M24")

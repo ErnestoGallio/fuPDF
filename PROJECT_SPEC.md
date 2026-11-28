@@ -348,8 +348,14 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   and exact native ranges. Use a link only when reciprocal, unique and mapped
   back to the projected text. Preserve exact native coverage and exclusive
   ownership through B1, B2b and the existing ledger.
-- **M26.2b — Paragraph reconstruction and reading order.** Review the quality
-  of paragraph boundaries and reading order separately from note ownership.
+- **M26.2b — Paragraph reconstruction and reading order.** Offer an explicit
+  offline layout policy over the unchanged M26.2a native partition. Use
+  converging line, typography and linguistic cues for local paragraph
+  divisions and page continuation. Keep supported autonomous blocks outside
+  prose paragraphs. Reorder only whole residual line ranges with sufficient
+  local evidence, preserving original source offsets and ledger replay.
+  Preserve ambiguous reading order and residual uncertainty. Keep recurring
+  material correctable.
 - **M26.3 — Heading and caption recognition.** Add separately validated
   recognition of headings and captions.
 - **M26.4 — Minimal JSON and batches.** Define the bounded text-only batch
@@ -359,10 +365,9 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1 and M26.2a are explicit offline routes. The historical M25 policy and
-diagnostics remain available. M26.2a changes the intervals available to the
-existing paragraph reconstruction and preserves its rules. M26.2b and later
-phases require separate authorization.
+M26.1–M26.2b are explicit offline routes. The historical M24, M25 and M26.2a
+reconstruction remains available. M26.3 and later phases require separate
+authorization.
 
 ### 3.1 PyMuPDF concurrency rule
 

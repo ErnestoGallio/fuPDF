@@ -718,9 +718,39 @@ ranges using the unchanged ledger and boundary rules. M25-only serializers
 and the editorial IR adapter require the M25 policy. The offline M26 benchmark
 can invoke either policy with full or selective acquisition.
 
-M26.2b covers paragraph quality and reading order. M26.3–M26.6 cover
-heading/caption recognition, minimal JSON/batching, rigorous localization,
-and application integration respectively.
+### M26.2b editorial layout
+
+The explicit `layout=True` input to B2b requires the M26 projection policy.
+`domain.editorial_layout` produces local decisions from retained native rows
+and the bound M24 breaks. Its evidence includes a dominant prose lane, the
+font and line rhythm, first-line indent, preceding closure and next-line
+alignment. Short marked captions, visually distinct headings and confirmed
+sequential folios can contribute structural boundaries. An uncertain note
+range contributes no boundary by itself.
+
+A compatible full unfinished tail and a lowercase, unindented entry in a
+matching lane can justify continuation across a page or a note exclusion.
+Blank physical pages and confirmed autonomous elements interrupt that inference.
+An explicit discretionary hyphen on a supported page join is a ledger deletion.
+ASCII hyphens retain their native character where compound status is unknown.
+
+Changes to order are limited to one verified whole-line move per page.
+A late heading can move above its prose when it is visibly above the eligible
+lane. A leading native folio can move after the first finished paragraph when
+it otherwise interrupts a verified continuation. It stays correctable as its
+own paragraph. Floating elements and parallel tracks without a unique
+insertion point retain their native order. No geometric global sort is used.
+
+Selection still consumes native input in order and accounts for notes before
+layout. A copy-only ledger stage exchanges two adjacent ranges in the selected
+page. The validator requires exact input/output coverage, stage-local output
+order and matching page identity. Normalization reuses M24 on the reordered
+input, translating existing and new break offsets. B2b proves every
+paragraph contribution and marker location using the unchanged native sources.
+Historical entry points and ledger rules retain their default behavior.
+
+M26.3–M26.6 cover heading/caption recognition, minimal JSON/batching,
+rigorous localization and application integration respectively.
 
 ### 5.1 Intra-document priority classes
 

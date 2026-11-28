@@ -60,7 +60,10 @@ def main() -> None:
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--mode", choices=("full", "selective"), default="selective")
     parser.add_argument("--policy", choices=("m25", "m26"), default="m25")
+    parser.add_argument("--layout", action="store_true", help="Use the M26.2b editorial layout")
     args = parser.parse_args()
+    if args.layout and args.policy != "m26":
+        parser.error("--layout requires --policy m26")
     with args.pdf.open("rb") as stream:
         source_hash = file_digest(stream, "sha256").hexdigest()
     start = perf_counter()
@@ -78,7 +81,7 @@ def main() -> None:
     projection = project_notes(scan.pages, scan.diagnostics, policy=policy)
     projection_seconds = perf_counter() - tick
     tick = perf_counter()
-    reconstruction = reconstruct_projected(projection, tuple(contexts))
+    reconstruction = reconstruct_projected(projection, tuple(contexts), layout=args.layout)
     reconstruction_seconds = perf_counter() - tick
     end_to_end_seconds = perf_counter() - start
     peak = _peak_bytes()
@@ -128,6 +131,8 @@ def main() -> None:
                                 uncertain_intervals=len(projection.uncertain),
                                 usable_references=sum(r.usable for r in reconstruction.references))
         result["digests"]["editorial_ownership"] = _digest(projection.partial, projection.uncertain)
+    if args.layout:
+        result["editorial_layout"] = True
     print(json.dumps(result))
 
 

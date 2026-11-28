@@ -196,6 +196,26 @@ def _partition(ranges: list[tuple[int, int]], length: int) -> None:
         raise ValueError("Ledger input/output coverage incomplete")
 
 
+EDITORIAL_ORDER_PHASE = "m26.editorial_line_order"
+
+
+def _validate_editorial_order(stage: LedgerStage, operations: list[LedgerOperation],
+                              units: dict[str, LedgerUnit]) -> None:
+    if (len(stage.inputs) != 1 or len(stage.outputs) != 1 or not 2 <= len(operations) <= 4
+            or units[stage.inputs[0]].kind != "selected_residual_page"
+            or units[stage.outputs[0]].kind != "editorial_ordered_page"
+            or units[stage.inputs[0]].page != units[stage.outputs[0]].page
+            or any(op.mode != "copy" or op.kind != "editorial_line_order" or op.context
+                   or len(op.inputs) != 1 for op in operations)):
+        raise ValueError("Invalid editorial order stage")
+    starts = [op.inputs[0].start for op in operations]
+    ordered = sorted(starts)
+    changed = [i for i, (a,b) in enumerate(zip(starts,ordered)) if a != b]
+    if (len(changed) != 2 or changed[1] != changed[0]+1
+            or starts[changed[0]] != ordered[changed[1]] or starts[changed[1]] != ordered[changed[0]]):
+        raise ValueError("Editorial stage must exchange two adjacent ranges")
+
+
 def validate_ledger(ledger: NormalizationLedger, *, expected: dict[str, str] | None = None) -> dict:
     """Replay explicit operations, check native bindings and stage-local coverage.
 
@@ -273,6 +293,8 @@ def validate_ledger(ledger: NormalizationLedger, *, expected: dict[str, str] | N
         consumed = {i:[] for i in stage.inputs}
         produced: dict[str,list[tuple[int,int,str]]] = {o:[] for o in stage.outputs}
         cursors = {o:0 for o in stage.outputs}
+        if stage.phase == EDITORIAL_ORDER_PHASE:
+            _validate_editorial_order(stage, by_stage[identity], ledger.units)
         for op in by_stage[identity]:
             _valid_range(op.output,ledger.units)
             if op.output.unit not in produced:

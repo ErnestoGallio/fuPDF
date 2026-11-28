@@ -106,6 +106,11 @@ def test_editorial_policy_uses_the_same_ownership_with_selective_and_full_geomet
     assert any(d.admitted and not d.reliable_reference_ids for d in projections[0].decisions)
     light, reference = [reconstruct_projected(projection, tuple(contexts)) for projection in projections]
     assert light.body == reference.body and vars(light.ledger) == vars(reference.ledger)
+    light_layout, reference_layout = [reconstruct_projected(projection, tuple(contexts), layout=True)
+                                      for projection in projections]
+    assert light_layout.body == reference_layout.body
+    assert vars(light_layout.ledger) == vars(reference_layout.ledger)
+    assert light_layout.projection is projections[0] and reference_layout.projection is projections[1]
 
 
 def test_editorial_policy_can_keep_the_anchored_prefix_of_an_incomplete_endnote(samples):

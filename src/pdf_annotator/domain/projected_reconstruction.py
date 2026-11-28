@@ -3,10 +3,13 @@
 from bisect import bisect_right
 from dataclasses import dataclass
 
+from .editorial_layout import EditorialPage, plan_editorial_layout
 from .note_evidence import TEXT_SOURCE
-from .note_projection import NoteProjection, ProjectionDecision, SemanticReference, project_notes, validate_projection
+from .note_projection import (
+    EDITORIAL_POLICY, NoteProjection, ProjectionDecision, SemanticReference, project_notes, validate_projection,
+)
 from .normalization_ledger import (
-    Contribution, NormalizationLedger, TextRange, NativeOriginResolver, validate_ledger,
+    EDITORIAL_ORDER_PHASE, Contribution, NormalizationLedger, TextRange, NativeOriginResolver, validate_ledger,
 )
 from .normalization_trace import PageNormalizationTrace, _Writer
 from .projected_boundaries import NativeM24Context, BoundaryDecision, PageBoundaryPlan, plan_boundaries
@@ -65,6 +68,7 @@ class ProjectedReconstruction:
     references: tuple[ProjectedReference, ...]
     provenance: tuple[ParagraphProvenance, ...]
     coverage: tuple[PageSelectionStats, ...]
+    editorial_layout: bool = False
 
     @property
     def admitted(self) -> tuple[ProjectionDecision, ...]:
@@ -95,7 +99,8 @@ def _check_context(projection: NoteProjection, contexts: tuple[NativeM24Context,
 
 
 def _select_page(projection: NoteProjection, context: NativeM24Context, plan: PageBoundaryPlan,
-                 ledger: NormalizationLedger) -> tuple[PageText, PageSelectionStats]:
+                 ledger: NormalizationLedger, layout: EditorialPage | None = None
+                 ) -> tuple[PageText, PageSelectionStats]:
     page = plan.page
     raw = context.source.text
     ledger.page_trace(page,raw,native=context.source)  # register the authoritative root only
@@ -170,10 +175,49 @@ def _select_page(projection: NoteProjection, context: NativeM24Context, plan: Pa
         return frozenset(out+o-a for a,b,out in mapping for o in offsets if a <= o < b)
     breaks = transfer(context.paragraph_breaks) | frozenset(hard)
     protected = transfer(context.protected_breaks)
+    normalization_input = selected
+    if layout is not None:
+        breaks = (breaks | transfer(layout.breaks)) - transfer(layout.joins)
+        if layout.move is not None:
+            move = layout.move
+            offsets = [transfer(frozenset({move.start})),
+                       frozenset(p+1 for p in transfer(frozenset({move.end-1}))),
+                       transfer(frozenset({move.before}))]
+            if any(len(position) != 1 for position in offsets):
+                raise ValueError("Editorial movement touches unavailable residual text")
+            a, b, dest = (next(iter(position)) for position in offsets)
+            text, breaks, protected, normalization_input = _reorder(
+                ledger, page, selected, text, a, b, dest, breaks, protected)
     normalized = normalize_page_text(text,paragraph_breaks=breaks,protected_breaks=protected,
-        trace=PageNormalizationTrace(ledger,page,selected))
+        trace=PageNormalizationTrace(ledger,page,normalization_input))
     return PageText(page,normalized),PageSelectionStats(page,len(raw),note_chars,len(raw)-note_chars,
         copied,separators,synthetic,len(text),len(normalized))
+
+
+def _reorder(
+    ledger: NormalizationLedger, page: int, selected: str, text: str, a: int, b: int, dest: int,
+    breaks: frozenset[int], protected: frozenset[int],
+) -> tuple[str, frozenset[int], frozenset[int], str]:
+    if 0 <= dest < a < b <= len(text):
+        slices = ((0,dest),(a,b),(dest,a),(b,len(text)))
+    elif 0 <= a < b < dest <= len(text):
+        slices = ((0,a),(b,dest),(a,b),(dest,len(text)))
+    else:
+        raise ValueError("Invalid editorial movement")
+    if any(p and text[p-1] != "\n" for p in (a,b,dest)):
+        raise ValueError("Editorial movement must preserve whole lines")
+    stage, output = f"page:{page}:editorial-order", f"page:{page}:ordered"
+    ledger.stage(stage, EDITORIAL_ORDER_PHASE, inputs=(selected,), outputs=(output,))
+    writer = _Writer(ledger, stage, output)
+    chunks, moved_breaks, moved_protected = [], set(), set()
+    for lo,hi in slices:
+        chunks.append(text[lo:hi])
+        moved_breaks.update(writer.cursor + p - lo for p in breaks if lo <= p < hi)
+        moved_protected.update(writer.cursor + p - lo for p in protected if lo <= p < hi)
+        writer.copy(selected, lo, hi, "editorial_line_order")
+    result = "".join(chunks)
+    ledger.unit(output, "editorial_ordered_page", result, page=page)
+    return result, frozenset(moved_breaks), frozenset(moved_protected), output
 
 
 def _references(projection: NoteProjection, body: Reconstruction,
@@ -217,23 +261,38 @@ def _references(projection: NoteProjection, body: Reconstruction,
     return tuple(results)
 
 
+def _hyphen_pages(boundaries: tuple[BoundaryDecision, ...]) -> frozenset[int]:
+    return frozenset(b.page for b in boundaries if b.disposition == "continue_across_page"
+                     and "discretionary_hyphen_across_page" in b.reasons)
+
+
 def reconstruct_projected(projection: NoteProjection, contexts: tuple[NativeM24Context, ...],
-                          *, batch_characters: int = 12_000) -> ProjectedReconstruction:
+                          *, batch_characters: int = 12_000, layout: bool = False) -> ProjectedReconstruction:
     """Explicit experimental entry point. Ordinary M24 never calls this adapter."""
     validate_projection(projection)
     if projection != project_notes(projection.original, projection.evidence, policy=projection.policy):
         raise ValueError("Projection does not match its admission policy")
     _check_context(projection,contexts)
-    plans,boundaries = plan_boundaries(projection,contexts)
+    if layout:
+        if projection.policy != EDITORIAL_POLICY:
+            raise ValueError("Editorial layout requires the M26 projection policy")
+        editorial, edges, facts = plan_editorial_layout(projection, contexts)
+        plans, boundaries = plan_boundaries(projection, contexts, editorial_edges=edges,
+            editorial_joins={p.page: l.joins for p,l in zip(projection.original,editorial,strict=True) if l.joins})
+        boundaries += facts
+    else:
+        plans,boundaries = plan_boundaries(projection,contexts)
+        editorial = (None,) * len(plans)
     ledger = NormalizationLedger()
-    rows = [_select_page(projection,c,p,ledger) for c,p in zip(contexts,plans)]
+    rows = [_select_page(projection,c,p,ledger,l) for c,p,l in zip(contexts,plans,editorial,strict=True)]
     pages = tuple(p for p,_ in rows)
-    body = reconstruct_paragraphs(pages,ledger=ledger)
+    hyphen_pages = _hyphen_pages(boundaries)
+    body = reconstruct_paragraphs(pages, ledger=ledger, hyphen_pages=hyphen_pages)
     resolver = NativeOriginResolver(ledger)
     provenance = tuple(ParagraphProvenance(p.id,ledger.paragraph_units[p.id],
         resolver.origins(TextRange(ledger.paragraph_units[p.id],0,len(p.text)))) for p in body.paragraphs)
     result = ProjectedReconstruction(projection,pages,body,build_batches(body.paragraphs,batch_characters),ledger,
-        boundaries,_references(projection,body,provenance),provenance,tuple(s for _,s in rows))
+        boundaries,_references(projection,body,provenance),provenance,tuple(s for _,s in rows),layout)
     validate_projected(result)
     return result
 
@@ -242,6 +301,14 @@ def validate_projected(result: ProjectedReconstruction) -> dict:
     """Full source accounting and provenance disjointness, never string removal."""
     original = validate_projection(result.projection)
     projection = result.projection
+    moves = {f"page:{d.page}:editorial-order" for d in result.boundaries if d.disposition == "editorial_order_move"}
+    order_stages = {s.id for s in result.ledger.stages.values() if s.phase == EDITORIAL_ORDER_PHASE}
+    if (moves != order_stages or order_stages and not result.editorial_layout
+            or result.editorial_layout and projection.policy != EDITORIAL_POLICY):
+        raise ValueError("Editorial movement differs from recorded layout decisions")
+    hyphen_pages = _hyphen_pages(result.boundaries)
+    if result.editorial_layout and result.body != reconstruct_paragraphs(result.pages, hyphen_pages=hyphen_pages):
+        raise ValueError("Editorial paragraphs differ from the normalized layout")
     if projection != project_notes(projection.original, projection.evidence, policy=projection.policy):
         raise ValueError("Projection does not match its admission policy")
     if tuple(p.page for p in result.pages) != tuple(p.page for p in result.projection.original):
@@ -258,8 +325,22 @@ def validate_projected(result: ProjectedReconstruction) -> dict:
             claims.setdefault(item.source.page,[]).append(item.source)
             owned.setdefault(item.source.page,[]).append(item)
     selection_ops = {}
+    remaining_hyphens = set(hyphen_pages)
     for op in result.ledger.operations:
-        if op.stage.endswith(":selection"): selection_ops.setdefault(op.stage,[]).append(op)
+        if op.stage.endswith(":selection"):
+            selection_ops.setdefault(op.stage,[]).append(op)
+        elif op.kind == "cross_page_discretionary_hyphen":
+            if len(op.inputs) != 1 or op.mode != "delete" or op.stage != "paragraphs:join":
+                raise ValueError("Invalid discretionary hyphen operation")
+            span = op.inputs[0]
+            page = result.ledger.units[span.unit].page
+            if (not result.editorial_layout or page not in remaining_hyphens
+                    or span.end != len(result.pages[page-1].text)
+                    or result.pages[page-1].text[span.start:span.end].rstrip(" \t") != "\xad"):
+                raise ValueError("Discretionary hyphen differs from the normalized source")
+            remaining_hyphens.remove(page)
+    if remaining_hyphens:
+        raise ValueError("Missing discretionary hyphen operations")
     for p,s in zip(original,result.coverage):
         if (p.page != s.page or p.characters != s.native_characters or p.note_characters != s.note_characters
                 or p.residual_characters != s.residual_characters

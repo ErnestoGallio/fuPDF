@@ -72,14 +72,18 @@ def read_pages(payload: Any) -> tuple[PageText, ...]:
 
 
 def reconstruct_paragraphs(pages: tuple[PageText, ...], *,
-                           ledger: "NormalizationLedger | None" = None) -> Reconstruction:
+                           ledger: "NormalizationLedger | None" = None,
+                           hyphen_pages: frozenset[int] = frozenset()) -> Reconstruction:
     """Join across empty pages until LF; add a space only if neither edge is whitespace.
 
-    No punctuation/hyphen/language heuristics: even a split word receives this
-    same separator. Existing edge spaces/tabs are retained byte-for-character.
+    The normal M24 path preserves edge whitespace and uses no language
+    heuristics. An opt-in layout may supply verified discretionary joins.
     """
     if any(page.page != index for index, page in enumerate(pages, 1)):
         raise ValueError("Physical pages must be consecutive from 1, including empty pages")
+    if any(not 0 < number < len(pages) or not pages[number].text[:1].islower()
+           or not pages[number-1].text.rstrip(" \t").endswith("\xad") for number in hyphen_pages):
+        raise ValueError("Invalid discretionary cross-page join")
     paragraphs: list[Paragraph] = []
     omitted: list[SourceRange] = []
     chunks: list[str] = []
@@ -109,17 +113,29 @@ def reconstruct_paragraphs(pages: tuple[PageText, ...], *,
         start = 0
         for segment in page.text.split("\n"):
             if segment:
-                synthetic = bool(chunks and not chunks[-1][-1].isspace() and not segment[0].isspace())
+                raw_end = start + len(segment)
+                kept = segment
+                if page.page in hyphen_pages and raw_end == len(page.text):
+                    stem = segment.rstrip(" \t")
+                    if not stem.endswith("\xad") or len(stem) < 2:
+                        raise ValueError("Proven discretionary page hyphen unavailable")
+                    kept = stem[:-1]
+                joins_word = start == 0 and page.page-1 in hyphen_pages
+                synthetic = bool(chunks and not joins_word
+                                 and not chunks[-1][-1].isspace() and not kept[0].isspace())
                 if synthetic:
                     separators.append(length)
                     chunks.append(" ")
                     length += 1
-                chunks.append(segment)
-                portions.append(Portion(SourceRange(page.page, start, start + len(segment)),
-                                        length, length + len(segment)))
-                length += len(segment)
+                chunks.append(kept)
+                end = start + len(kept)
+                portions.append(Portion(SourceRange(page.page, start, end),
+                                        length, length + len(kept)))
+                length += len(kept)
                 if trace is not None:
-                    trace.segment(page.page,start,start+len(segment),synthetic)
+                    trace.segment(page.page,start,end,synthetic)
+                    if end < raw_end:
+                        trace.discretionary_hyphen(page.page, end, raw_end)
             start += len(segment)
             if start < len(page.text):
                 if trace is not None:
