@@ -1378,6 +1378,25 @@ preserve note and uncertain interval identities, and measure end-to-end cost on
 development, historical, essays and a negative control. Run targeted tests
 and whitespace checks.
 
+## M26.3 — Essential editorial classification
+
+**AT-ROLE-01 — Role evidence.** Test headings, numbered and unnumbered
+captions, ordinary narrative, distinct folios, unknown cases and recurring
+headers. Include alternating placement and Roman page numbers.
+
+**AT-ROLE-02 — Source identity.** Concatenate each paragraph's views to
+recover its exact text. Verify identical provenance and ledger, plus
+exclusive complete and partial note intervals. Preserve offset order and
+roles independently of full or selective acquisition.
+
+**AT-ROLE-03 — Editorial evaluation.** Seal labels before code changes.
+Report a confusion matrix on the real corpus, with coverage and misclassified
+prose reported separately. Include known layout issues and reserved controls.
+
+**AT-ROLE-04 — Cost and compatibility.** Measure role cost and end-to-end
+time on the four required PDFs. Use targeted regressions and diff checks,
+preserving the default M24/M25 and M26.2b output contracts.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

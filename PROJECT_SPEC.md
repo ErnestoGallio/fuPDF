@@ -356,8 +356,12 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   local evidence, preserving original source offsets and ledger replay.
   Preserve ambiguous reading order and residual uncertainty. Keep recurring
   material correctable.
-- **M26.3 — Heading and caption recognition.** Add separately validated
-  recognition of headings and captions.
+- **M26.3 — Essential editorial classification.** Provide an explicit
+  offline view of M26.2b with paragraph, heading, caption, note, running
+  header, page number and unknown roles. Bind views to existing normalized
+  paragraph portions or exclusively owned note intervals. Preserve text,
+  order, note and uncertainty facts, and ledger. Keep recurring material
+  correctable. Payload selection remains a later milestone.
 - **M26.4 — Minimal JSON and batches.** Define the bounded text-only batch
   payload, preserving the necessary separation of body and notes.
 - **M26.5 — Rigorous correction localization.** Require exact source binding
@@ -365,8 +369,8 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1–M26.2b are explicit offline routes. The historical M24, M25 and M26.2a
-reconstruction remains available. M26.3 and later phases require separate
+M26.1–M26.3 are explicit offline routes. The historical M24, M25 and M26.2a
+reconstruction remains available. M26.4 and later phases require separate
 authorization.
 
 ### 3.1 PyMuPDF concurrency rule

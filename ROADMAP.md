@@ -875,9 +875,12 @@ with B2b and the ledger. Preserve M26.2a note decisions, selective acquisition,
 historical callers and the existing normalizer. Record visual results, parity,
 provenance and performance in M26_2B_REPORT.md. Leave M26.2b uncommitted.
 
-### M26.3 — Heading and caption recognition
+### M26.3 — Essential editorial classification
 
-Validate deterministic heading and caption hypotheses and their editorial roles.
+Complete the narrow visual M26.2b gate before local consolidation. Target
+AT-ROLE-01..04. Add an explicit offline role view over the unchanged layout
+and M26.2a note ownership. Seal before classification, compare the seven
+PDFs and measure layout plus classification. Leave M26.3 uncommitted.
 
 ### M26.4 — Minimal JSON and batches
 

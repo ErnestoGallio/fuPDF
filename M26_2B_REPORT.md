@@ -210,6 +210,6 @@ trattino ASCII già documentato come limite. Il campione non evidenzia
 regressioni sistematiche. Gli algoritmi restano quelli verificati dalla
 consegna M26.2b.
 
-`..venvScriptspython.exe -B -m tmp.m26_3.gate technical` e il comando
+`.\.venv\Scripts\python.exe -B -m tmp.m26_3.gate technical` e il comando
 analogo per historical riproducono la selezione. Estratti, rendering e
 valutazioni individuali restano in `tmp/m26_3/`.

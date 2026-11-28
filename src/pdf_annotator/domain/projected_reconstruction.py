@@ -3,7 +3,7 @@
 from bisect import bisect_right
 from dataclasses import dataclass
 
-from .editorial_layout import EditorialPage, plan_editorial_layout
+from .editorial_layout import EditorialPage, LayoutEvidence, plan_editorial_layout
 from .note_evidence import TEXT_SOURCE
 from .note_projection import (
     EDITORIAL_POLICY, NoteProjection, ProjectionDecision, SemanticReference, project_notes, validate_projection,
@@ -69,6 +69,7 @@ class ProjectedReconstruction:
     provenance: tuple[ParagraphProvenance, ...]
     coverage: tuple[PageSelectionStats, ...]
     editorial_layout: bool = False
+    layout_evidence: tuple[LayoutEvidence, ...] = ()
 
     @property
     def admitted(self) -> tuple[ProjectionDecision, ...]:
@@ -292,7 +293,8 @@ def reconstruct_projected(projection: NoteProjection, contexts: tuple[NativeM24C
     provenance = tuple(ParagraphProvenance(p.id,ledger.paragraph_units[p.id],
         resolver.origins(TextRange(ledger.paragraph_units[p.id],0,len(p.text)))) for p in body.paragraphs)
     result = ProjectedReconstruction(projection,pages,body,build_batches(body.paragraphs,batch_characters),ledger,
-        boundaries,_references(projection,body,provenance),provenance,tuple(s for _,s in rows),layout)
+        boundaries,_references(projection,body,provenance),provenance,tuple(s for _,s in rows),layout,
+        tuple(p.evidence for p in editorial if p is not None and p.evidence is not None))
     validate_projected(result)
     return result
 

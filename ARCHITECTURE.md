@@ -749,8 +749,23 @@ input, translating existing and new break offsets. B2b proves every
 paragraph contribution and marker location using the unchanged native sources.
 Historical entry points and ledger rules retain their default behavior.
 
-M26.3–M26.6 cover heading/caption recognition, minimal JSON/batching,
-rigorous localization and application integration respectively.
+### M26.3 editorial role views
+
+The layout carries its existing autonomous row facts and prose lane profile
+into the optional classifier. They do not enter M24/M25 serialization.
+The classifier supplements these facts with isolated section and caption
+cues, repeated marginal text with stable typography and position, and
+adjacent Arabic or Roman folios. It uses existing rows and spans.
+
+A view refers to a normalized paragraph and a half-open output range in its
+existing paragraph provenance, or to the ordered owned intervals of a
+projection note. Read text through the view on demand. Parts of a mixed
+paragraph can have different roles while the paragraph and its ledger remain
+identical. Composed note views include only owned intervals and preserve an
+incomplete flag. Unknown roles and floating-order uncertainty remain visible.
+
+M26.4–M26.6 cover minimal JSON/batching, rigorous localization and
+application integration respectively.
 
 ### 5.1 Intra-document priority classes
 

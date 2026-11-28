@@ -1,6 +1,7 @@
 """Measure offline note acquisition and B1/B2b with one PDF on the main thread."""
 
 import argparse
+from collections import Counter
 from dataclasses import asdict, is_dataclass
 from hashlib import file_digest, sha256
 import json
@@ -61,9 +62,14 @@ def main() -> None:
     parser.add_argument("--mode", choices=("full", "selective"), default="selective")
     parser.add_argument("--policy", choices=("m25", "m26"), default="m25")
     parser.add_argument("--layout", action="store_true", help="Use the M26.2b editorial layout")
+    parser.add_argument("--classify", action="store_true", help="Measure the M26.3 role views")
     args = parser.parse_args()
     if args.layout and args.policy != "m26":
         parser.error("--layout requires --policy m26")
+    if args.classify and not args.layout:
+        parser.error("--classify requires --layout")
+    if args.classify:
+        from pdf_annotator.domain.editorial_classification import classify_editorial
     with args.pdf.open("rb") as stream:
         source_hash = file_digest(stream, "sha256").hexdigest()
     start = perf_counter()
@@ -83,6 +89,11 @@ def main() -> None:
     tick = perf_counter()
     reconstruction = reconstruct_projected(projection, tuple(contexts), layout=args.layout)
     reconstruction_seconds = perf_counter() - tick
+    classified = None
+    if args.classify:
+        tick = perf_counter()
+        classified = classify_editorial(reconstruction)
+        classification_seconds = perf_counter() - tick
     end_to_end_seconds = perf_counter() - start
     peak = _peak_bytes()
 
@@ -133,6 +144,12 @@ def main() -> None:
         result["digests"]["editorial_ownership"] = _digest(projection.partial, projection.uncertain)
     if args.layout:
         result["editorial_layout"] = True
+    if classified is not None:
+        result["phases"]["classification"] = classification_seconds
+        result["editorial_roles"] = dict(Counter(element.role for element in classified.elements))
+        result["digests"]["editorial_roles"] = _digest(
+            ((e.id,e.role,e.evidence,e.output_range,e.note_intervals,e.incomplete) for e in classified.elements),
+        )
     print(json.dumps(result))
 
 

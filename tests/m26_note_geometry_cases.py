@@ -111,6 +111,17 @@ def test_editorial_policy_uses_the_same_ownership_with_selective_and_full_geomet
     assert light_layout.body == reference_layout.body
     assert vars(light_layout.ledger) == vars(reference_layout.ledger)
     assert light_layout.projection is projections[0] and reference_layout.projection is projections[1]
+    from pdf_annotator.domain.editorial_classification import classify_editorial
+    classified = classify_editorial(light_layout)
+    complete = classify_editorial(reference_layout)
+    assert [(e.id,e.role,classified.text(e)) for e in classified.elements] == [
+        (e.id,e.role,complete.text(e)) for e in complete.elements
+    ]
+    note_views = [e for e in classified.elements if e.role == "note"]
+    assert note_views
+    assert {item for e in note_views for item in e.note_intervals} == {
+        item for item in projections[0].intervals if item.note_id is not None
+    }
 
 
 def test_editorial_policy_can_keep_the_anchored_prefix_of_an_incomplete_endnote(samples):

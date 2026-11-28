@@ -58,6 +58,19 @@ class EditorialPage:
     breaks: frozenset[int]
     joins: frozenset[int]
     move: LineMove | None = None
+    evidence: "LayoutEvidence | None" = None
+
+
+@dataclass(frozen=True, slots=True)
+class LayoutEvidence:
+    """Native offsets of autonomous rows and the prose lane already used by M26.2b."""
+
+    page: int
+    em: float
+    left: float
+    right: float
+    prose: bool
+    autonomous: tuple[tuple[int, str], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,13 +88,17 @@ class _Page:
     decisions: tuple[BoundaryDecision, ...]
 
 
-def _folio(page: PageEvidence, rows: tuple[NativeLine, ...]) -> NativeLine | None:
+def _folio(page: PageEvidence, rows: tuple[NativeLine, ...], pattern: re.Pattern[str] = _NUMBER,
+           *, colocated_footer: bool = False) -> NativeLine | None:
     if len(rows) < 4:
         return None
-    candidates = [line for line in (rows[0], rows[-1])
-                  if line.horizontal and _NUMBER.fullmatch(line.text.strip())
+    candidates = [line for line in (rows if colocated_footer else (rows[0], rows[-1]))
+                  if line.horizontal and pattern.fullmatch(line.text.strip())
                   and line.bbox[1] > .87 * page.height and _width(line) <= 3 * line.size
-                  and all(other.bbox[3] < line.bbox[1] for other in rows if other is not line)]
+                  and all(other.bbox[3] < line.bbox[1] or colocated_footer
+                          and abs(other.bbox[1]-line.bbox[1]) <= .45*line.size
+                          and (other.bbox[2] < line.bbox[0] or other.bbox[0] > line.bbox[2])
+                          for other in rows if other is not line)]
     return candidates[0] if len(candidates) == 1 else None
 
 
@@ -305,7 +322,9 @@ def plan_editorial_layout(
                     and left.bbox[2] >= page.right - 1.2 * page.em
                     and .8 * page.em <= right.bbox[1] - left.bbox[1] <= 1.8 * page.em):
                 uninterrupted.add(_end(left))
-        output.append(EditorialPage(breaks, frozenset(uninterrupted), move))
+        evidence = LayoutEvidence(page.page.page, page.em, page.left, page.right, page.prose,
+                                  tuple(sorted(page.autonomous.items())))
+        output.append(EditorialPage(breaks, frozenset(uninterrupted), move, evidence))
         decisions.extend(local)
         if move:
             decisions.append(BoundaryDecision(page.page.page, move.start, move.end,
