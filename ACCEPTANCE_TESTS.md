@@ -1448,6 +1448,22 @@ ownership, markers and uncertain residuals.
 modes and the seven-PDF census with M26.4a and M24. Preserve the reconstruction
 and old routes, note counts and batch autonomy, and measure cost and sizes.
 
+## M26.5 — Deterministic correction localization
+
+**AT-LOC-01 — Binding and search.** Reject stale PDF, extraction and batch
+bindings and malformed fields. Test immediate context, repeated quotes,
+canonical equivalence and grapheme boundaries in the exact sent item.
+
+**AT-LOC-02 — Ledger and geometry.** Verify normalized and partial-note
+provenance, synthetic spaces, missing glyphs, rotated pages and Caret edges.
+Keep extraction artifacts and unsupported multipage operations explicit.
+
+**AT-LOC-03 — Offline validation.** Freeze simulated proposals on the seven
+sources, compare complete and selective geometry, inspect diagnostic
+overlays, and measure validation, search, ledger and geometry costs and
+cache reuse. Verify repeated-note target keys and conflicts. Run only
+pertinent regressions.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

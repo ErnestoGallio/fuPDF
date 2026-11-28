@@ -386,12 +386,17 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   item-relative offsets in the local manifest. Keep the existing batch schema
   and packing policy.
 - **M26.5 — Rigorous correction localization.** Require exact source binding
-  and confirmed native ranges or boundaries for usable corrections.
+  and confirmed native ranges or boundaries for usable corrections. Resolve
+  quotes and immediate context inside the exact sent item, with canonical
+  Unicode equivalence at reversible grapheme boundaries. Compose through the
+  existing ledger and acquire only requested native glyph geometry. Keep
+  text, geometry and native representability as distinct outcomes. Keep
+  model-facing proposals free of offsets and geometry.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1–M26.4b are explicit offline routes. The historical M24, M25 and M26.2a
-reconstruction remains available. M26.5 and later phases require separate
+M26.1–M26.5 are explicit offline routes. The historical M24, M25 and M26.2a
+reconstruction remains available. M26.6 and later phases require separate
 authorization.
 
 ### 3.1 PyMuPDF concurrency rule

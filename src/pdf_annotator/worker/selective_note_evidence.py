@@ -113,28 +113,33 @@ def _line_quads(layout: dict, bounds: pymupdf.Rect) -> tuple[Quad | None, ...]:
     return tuple(quads)
 
 
-def _hydrate_page(page: pymupdf.Page, light: PageEvidence, wanted: set[LineKey]) -> PageEvidence:
+def _bound_raw_layouts(page: pymupdf.Page, light: PageEvidence) -> dict[LineKey,dict]:
     textpage = base_textpage(page, EXTRACTION_FLAGS)
     extraction = textpage.extractRAWDICT(sort=False)
     if textpage.extractText(sort=False) != light.native_text:
         raise _ExtractionMismatch(f"RAWDICT native text mismatch on page {light.page}")
     raw = _native_lines(extraction, light.page, raw=True)
-    matched = []
-    seen = set()
+    matched = {}
     for original in light.lines:
         row = next(raw, None)
         key = (original.block, original.line)
-        if row is None or original != row[0] or key in seen:
+        expected = replace(original,quads=(),geometry_acquired=False) if original.geometry_acquired else original
+        if row is None or expected != row[0] or key in matched:
             raise _ExtractionMismatch(f"DICT/RAWDICT line mismatch on page {light.page}")
-        seen.add(key)
-        matched.append((original, row[1]))
-    if next(raw, None) is not None or not wanted <= seen:
+        matched[key] = row[1]
+    if next(raw, None) is not None:
+        raise _ExtractionMismatch(f"DICT/RAWDICT line inventory mismatch on page {light.page}")
+    return matched
+
+
+def _hydrate_page(page: pymupdf.Page, light: PageEvidence, wanted: set[LineKey]) -> PageEvidence:
+    matched = _bound_raw_layouts(page,light)
+    if not wanted <= matched.keys():
         raise _ExtractionMismatch(f"DICT/RAWDICT line inventory mismatch on page {light.page}")
     bounds = page_bounds(page)
     lines = tuple(
-        replace(original, quads=_line_quads(layout, bounds), geometry_acquired=True)
-        if (original.block, original.line) in wanted else original
-        for original, layout in matched
+        replace(original, quads=_line_quads(matched[original.block,original.line], bounds), geometry_acquired=True)
+        if (original.block, original.line) in wanted else original for original in light.lines
     )
     return replace(light, lines=lines)
 

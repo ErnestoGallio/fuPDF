@@ -833,6 +833,31 @@ U+FFFD in text. The local manifest records their item-relative offsets, which
 can be composed through the ledger. This layer leaves the native roots,
 M24 output, editorial reconstruction and JSON schema unchanged.
 
+### M26.5 deterministic localization on a sent snapshot
+
+The offline owner opens and hashes immutable PDF bytes. It reproduces the
+manifest and payloads from those bytes and validates the existing ledger
+once. Each proposal is bound to document, session, extraction and exact
+sent batch bytes by its local caller. The proposed item id selects the
+only searchable text. Exact matching checks immediate contexts even for
+unique quotes. A second pass allows only NFC equivalence with mapped
+grapheme boundaries. Insert uses a uniquely matching context boundary.
+
+Localization composes the selected range through `NativeOriginResolver`.
+Keep spans in reading order, preserve discontinuities, and reject an
+unresolved character or opaque transform. A synthetic space can provide
+context but has no independent quad. The worker reuses bound M26.1 rows
+and hydrates missing geometry on demand, replaying native TEXT and the
+RAWDICT inventory. The same canonical glyph-quad and Caret edge rules
+apply. A bounded local cache retains recent pages and rows.
+
+Keep matched text, native spans, verified geometry and native
+representability separate. Corrections must fit the existing single-page
+native target contract and have a safe range or single Caret boundary.
+Whole-item comments can use M20 page fallback when a single page is known.
+A stable native target key supports conflict detection across batches.
+There are no PDF mutations in the offline resolver.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

@@ -905,8 +905,10 @@ leave M26.4b uncommitted.
 
 ### M26.5 — Rigorous correction localization
 
-Resolve correction targets only with exact native provenance and confirmed
-selection geometry, including ambiguity and stale-source rejection.
+Consolidate M26.4b locally. Target AT-LOC-01..03. Resolve the exact sent item
+through the existing ledger and on-demand geometry. Keep ambiguous,
+stale, artifact and unrepresentable proposals explicit. Deliver the offline
+validation and M26_5_REPORT.md. Leave M26.5 uncommitted.
 
 ### M26.6 — Application integration
 
