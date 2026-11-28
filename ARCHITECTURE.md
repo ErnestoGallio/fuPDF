@@ -814,6 +814,25 @@ note identity in the manifest. `partial: true` still describes original
 editorial ownership. Reject an unrepresentable marker/note combination.
 Every payload is closed over its refs, even under reduced budgets.
 
+### M26.4b normalization of bound readings
+
+Before `_Reading` enters packing, reuse M24's alphabetic hyphen rule and the
+existing ledger writer on the M26.3 view and owned note ranges. Remove ASCII
+edge whitespace and collapse ASCII runs around traced line or page joins.
+Prefer an existing native space and retain in-line runs and typographic
+Unicode spaces. Verify the native edges before treating an ASCII or Unicode
+discretionary hyphen as a line wrap. Remove a verified discretionary hyphen.
+For ASCII, require corroboration from repeated unhyphenated document text and
+no opposite compound attestation before deleting the mark. Otherwise remove
+only the layout space. Preserve reference and retained uncertain intervals.
+
+Changed slices have a local output unit in an additive ledger stage with
+explicit copies and deletions. Translate fragment and reference offsets at
+preparation time while retaining exact page attribution. Keep unresolved
+U+FFFD in text. The local manifest records their item-relative offsets, which
+can be composed through the ledger. This layer leaves the native roots,
+M24 output, editorial reconstruction and JSON schema unchanged.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

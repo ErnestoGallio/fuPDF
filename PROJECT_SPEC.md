@@ -379,12 +379,18 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   one editorial block and its notes within the hard byte ceiling. An optional
   `fragment: true` marks a packing fragment independently of editorial
   incompleteness (`partial: true`).
+- **M26.4b — Final text normalization.** Before packing, normalize ASCII
+  edges and proven layout joins in body and owned note readings. Preserve
+  native inline typography and confirmed ownership. Trace every deletion in
+  the local ledger. Preserve unresolved Unicode characters and record their
+  item-relative offsets in the local manifest. Keep the existing batch schema
+  and packing policy.
 - **M26.5 — Rigorous correction localization.** Require exact source binding
   and confirmed native ranges or boundaries for usable corrections.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1–M26.4a are explicit offline routes. The historical M24, M25 and M26.2a
+M26.1–M26.4b are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.5 and later phases require separate
 authorization.
 

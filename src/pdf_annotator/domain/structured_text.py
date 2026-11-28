@@ -14,6 +14,11 @@ MAX_PAGE_JSON_BYTES = 64 * 1024 * 1024
 _LINE_BREAK = r"\r\n|[\r\n\v\f\x85\u2028\u2029]"
 
 
+def alphabetic_hyphenation(left: str, right: str, hyphens: str = "-") -> bool:
+    """The M24 letter boundary rule, with a caller-selected hyphen alphabet."""
+    return (len(left) >= 2 and left[-1] in hyphens and left[-2].isalpha() and right[:1].isalpha())
+
+
 def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozenset(),
                         protected_breaks: frozenset[int] = frozenset(),
                         trace: "PageNormalizationTrace | None" = None) -> str:
@@ -42,8 +47,7 @@ def normalize_page_text(text: str, *, paragraph_breaks: frozenset[int] = frozens
             continue
         # Keep M24.1c's alphabetic-only rule, including successive line joins.
         trimmed_left, trimmed_right = left.rstrip(" \t"), right.lstrip(" \t")
-        if (len(trimmed_left) >= 2 and trimmed_left[-1] == "-"
-                and trimmed_left[-2].isalpha() and trimmed_right[:1].isalpha()):
+        if alphabetic_hyphenation(trimmed_left, trimmed_right):
             parts.append(trimmed_left[:-1])
             if trace is not None:
                 trace.line(index,trimmed_left[:-1],(boundary.start(),boundary.end()),len(right)-len(trimmed_right),

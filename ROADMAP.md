@@ -896,6 +896,13 @@ tails, local section boundaries and sparse folios. Keep each batch closed
 over its note references and run the reduced budgets as well as the seven-PDF
 comparison. Deliver M26_4A_REPORT.md and leave M26.4a uncommitted.
 
+### M26.4b — Final text normalization
+
+Consolidate M26.4a locally. Target AT-NORMREAD-01..03. Seal the seven-PDF
+census, trace final text normalization over existing ownership, and verify
+historical paths and both acquisition modes. Deliver M26_4B_REPORT.md and
+leave M26.4b uncommitted.
+
 ### M26.5 — Rigorous correction localization
 
 Resolve correction targets only with exact native provenance and confirmed

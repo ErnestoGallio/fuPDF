@@ -1432,6 +1432,22 @@ and the reduced budget cases. Verify roles, manifests, ledger, exclusive note
 ownership, both partial and fragment flags, and compare dimensions and cost
 with the M26.4 baseline. Run targeted regressions only.
 
+## M26.4b — Final text normalization
+
+**AT-NORMREAD-01 — Whitespace and hyphens.** Compare the development and
+historical examples against native sources and M24. Trace edge deletes and
+line-join contractions, discretionary and ASCII wraps, unchanged compound
+hyphens, punctuation and intentional spacing. Cover a multipage note.
+
+**AT-NORMREAD-02 — Unicode and provenance.** Keep combining sequences and
+unresolved U+FFFD. Record local offsets and replay sent spans in the extended
+ledger, including copied, deleted and synthetic passages. Preserve editorial
+ownership, markers and uncertain residuals.
+
+**AT-NORMREAD-03 — Corpus parity and regressions.** Compare both acquisition
+modes and the seven-PDF census with M26.4a and M24. Preserve the reconstruction
+and old routes, note counts and batch autonomy, and measure cost and sizes.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

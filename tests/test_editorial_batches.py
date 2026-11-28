@@ -49,6 +49,10 @@ def test_compact_utf8_optional_fields_and_separate_local_identity():
     assert b'"id": "' not in payload and b"\n" not in payload
     assert b"test-extraction" not in payload
     assert result.manifest()["extraction_id"] == "test-extraction"
+    replacement = result.manifest()["unresolved_unicode"][note["id"]]
+    assert replacement == (note["text"].index("�"),)
+    source, = NativeOriginResolver(result.ledger).origins(result.ledger_range(note["id"],replacement[0],replacement[0]+1))
+    assert not source.synthetic and len(source.native)==1
     independently_bound = build_editorial_batches(view, "test-extraction", session_id="other-session")
     assert independently_bound.manifest()["session_id"] == "other-session"
     assert independently_bound.batches == result.batches
@@ -68,9 +72,9 @@ def test_mixed_paragraph_excludes_only_marked_portion_and_preserves_original():
     second_block, = items(minimal, "blocks")
     assert second_block["type"] == "unknown"
     assert second_block == items(full, "blocks")[1]
-    assert "".join(row["text"] for row in items(full, "blocks")) == original.paragraph.text
+    assert " ".join(row["text"] for row in items(full, "blocks")) == original.paragraph.text.rstrip()
     assert "notes" not in decoded(minimal)[0]
-    assert minimal.ledger is view.source.ledger
+    assert minimal.ledger.paragraph_units == view.source.ledger.paragraph_units
 
 
 def test_folios_are_optional_and_multipage_provenance_uses_ledger():
@@ -93,7 +97,7 @@ def test_uncertain_residual_is_kept_even_if_its_view_has_an_accessory_role():
     view = replace(view, source=replace(view.source, projection=projection),
                    elements=(replace(element, role="running_header"),))
     row, = items(batches(view), "blocks")
-    assert row["text"] == view.text(element)
+    assert row["text"] == view.text(element).rstrip()
 
 
 def test_unlinked_notes_are_sent_once_with_no_invented_references():
@@ -142,18 +146,55 @@ def test_multipage_note_has_exact_intervals_and_synthetic_join():
     assert note["pages"] == [1, 2]
     assert "\n" not in note["text"]
     spans = NativeOriginResolver(result.ledger).origins(result.origins[note["id"]].span)
-    joined, = [c for c in spans if c.synthetic]
-    assert len(joined.context) == 2 and note["text"][joined.output.start:joined.output.end] == " "
-    assert [n.page for c in spans for n in c.native] == [1, 2]
+    assert "testo. una continuazione" in note["text"]
+    assert set(n.page for c in spans for n in c.native) == {1, 2}
+    assert not any(c.synthetic for c in spans)  # native trailing space survives the contraction
+    assert any(op.kind == "note_layout_separator" and len(op.context)==2 for op in result.ledger.operations)
 
 
 def test_fragmentation_preserves_existing_body_dehyphenation():
     first, second = flow_pages(WRAP + " inter\u00ad", "pagina continua lo stesso discorso")
     view = classify_editorial(rebuild(first, second))
-    expected = [view.text(e) for e in view.elements if e.role != "page_number"]
+    expected = [view.text(e).strip(" \t") for e in view.elements if e.role != "page_number"]
     result = batches(view, characters=70)
     assert "".join(row["text"] for row in items(result, "blocks")) == "".join(expected)
     assert any(op.kind == "cross_page_discretionary_hyphen" for op in result.ledger.operations)
+
+
+def test_cross_page_ascii_wrap_uses_document_attestation_and_retains_real_compounds():
+    a,b = flow_pages(WRAP + " Vienna Vienna Vien-", "na e il resto del discorso continua qui")
+    recognized = batches(classify_editorial(rebuild(a,b)))
+    paragraph, = [row for row in items(recognized,"blocks") if "Vienna Vienna" in row["text"]]
+    assert "Vienna Vienna Vienna e" in paragraph["text"] and paragraph["pages"] == [1,2]
+    assert any(op.kind=="editorial_wrapped_hyphen" and op.mode=="delete" for op in recognized.ledger.operations)
+    validate_ledger(recognized.ledger,expected={recognized.origins[paragraph["id"]].span.unit:paragraph["text"]})
+
+    a,b = flow_pages(WRAP + " anglo-francese anglo-", "francese e il resto del discorso continua qui")
+    compound = batches(classify_editorial(rebuild(a,b)))
+    paragraph, = [row for row in items(compound,"blocks") if "anglo-francese" in row["text"]]
+    assert paragraph["text"].count("anglo-francese")==2
+    assert any(op.kind=="editorial_wrapped_space" for op in compound.ledger.operations)
+    assert not any(op.kind=="editorial_wrapped_hyphen" for op in compound.ledger.operations)
+
+
+def test_native_inline_spacing_and_typographic_spaces_survive_final_reading():
+    view = classify_editorial(rebuild(page(1,[body_row("  Il  titolo\u202f–\u00a0segue e\u0300  ",100)])))
+    output = batches(view)
+    row, = items(output,"blocks")
+    assert row["text"]=="Il  titolo\u202f–\u00a0segue e\u0300"
+    assert any(op.kind=="editorial_edge_space" for op in output.ledger.operations)
+    assert "unresolved_unicode" not in output.manifest()
+
+
+def test_notes_recompose_discretionary_hyphen_and_keep_synthetic_join_when_needed():
+    view = sized_linked_view("Un richiamo alla nota1", ("1 Riga con testo inter\u00ad",
+                             "pagina con una parola", "in nota e\u0300 completa.  "))
+    output = batches(view)
+    note, = items(output,"notes")
+    assert note["text"] == "1 Riga con testo interpagina con una parola in nota e\u0300 completa."
+    assert any(op.kind=="editorial_wrapped_hyphen" for op in output.ledger.operations)
+    joined = [c for c in NativeOriginResolver(output.ledger).origins(output.origins[note["id"]].span) if c.synthetic]
+    assert len(joined)==1 and note["text"][joined[0].output.start:joined[0].output.end]==" "
 
 
 def test_long_block_fragments_preserve_unicode_text_and_repeated_offsets():
@@ -161,7 +202,7 @@ def test_long_block_fragments_preserve_unicode_text_and_repeated_offsets():
     view = classify_editorial(rebuild(page(1, [body_row(repeat * 18, 100)])))
     output = batches(view, characters=25, max_bytes=139)
     fragments = items(output, "blocks")
-    original = view.text(view.elements[0])
+    original = view.text(view.elements[0]).rstrip()
     assert len(fragments) > 4
     assert "".join(f["text"] for f in fragments) == original
     assert len({f["id"] for f in fragments}) == len(fragments)
@@ -189,7 +230,7 @@ def test_oversized_linked_note_retains_distinct_fragments_and_real_reference():
     assert all(result.origins[key].note_id == "n1" for key in ids)
     element, = [e for e in view.elements if e.role == "note"]
     recovered = "".join(n["text"] for n in sorted(notes, key=lambda n: result.origins[n["id"]].span.start))
-    assert recovered == view.text(element).replace("\n", " ")
+    assert recovered == " ".join(line.strip(" \t") for line in view.text(element).split("\n"))
 
 
 def assert_local_refs(output):
@@ -200,16 +241,19 @@ def assert_local_refs(output):
 
 def sized_linked_view(body, note, *, before=None):
     _, facts = build("simple")
+    note_rows = (note,) if isinstance(note,str) else note
     native, context = page(1, [*([body_row(before, 70)] if before else []), body_row(body, 100),
-                              (note, 60, 600, 540, 0)], (0,) if before else ())
-    body_line, note_line = native.lines[-2:]
-    content = placement(note_line)
-    label = placement(note_line,0,1)
+                              *((line,60,600+14*i,540,0) for i,line in enumerate(note_rows))],
+                           (0,) if before else ())
+    body_line = native.lines[-len(note_rows)-1]
+    note_lines = native.lines[-len(note_rows):]
+    content = tuple(placement(row) for row in note_lines)
+    label = placement(note_lines[0],0,1)
     old_note, = facts.notes
     old_ref, = facts.references
-    note = replace(old_note, original_text=note, label_placement=label, content=(content,),
+    note = replace(old_note, original_text="\n".join(note_rows), label_placement=label, content=content,
                    evidence=old_note.evidence+("near_horizontal_separator",),
-                   segments=(replace(old_note.segments[0], lines=(content,)),))
+                   segments=(replace(old_note.segments[0], lines=content),))
     marker = placement(body_line,len(body)-1,len(body))
     reference = replace(old_ref, visible_label=marker, insertion_offset=marker.native_range[0], context=body)
     projection = editorial((native,), replace(facts, notes=(note,), references=(reference,)))

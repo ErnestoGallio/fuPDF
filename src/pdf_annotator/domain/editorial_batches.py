@@ -3,12 +3,13 @@
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from copy import copy
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 import re
 from typing import Iterator
 
 from .editorial_classification import EditorialClassification, EditorialElement
+from .editorial_text import EditorialNormalizer, record_readings
 from .normalization_ledger import NormalizationLedger, TextRange
 from .normalization_trace import _Writer
 from .structured_text import canonical_json
@@ -58,9 +59,10 @@ class EditorialBatchSet:
     batches: tuple[EditorialBatch, ...]
     origins: dict[str, BatchOrigin]
     ledger: NormalizationLedger
+    unresolved_unicode: dict[str, tuple[int, ...]]
 
     def manifest(self) -> dict:
-        return {
+        data = {
             "format": "fuPDF-m26.4-local-v1",
             "session_id": self.session_id,
             "extraction_id": self.extraction_id,
@@ -69,6 +71,9 @@ class EditorialBatchSet:
                          "sha256_utf8": sha256(b.payload).hexdigest()} for b in self.batches],
             "origins": {key: asdict(origin) for key, origin in self.origins.items()},
         }
+        if self.unresolved_unicode:
+            data["unresolved_unicode"] = self.unresolved_unicode
+        return data
 
     def ledger_range(self, item_id: str, start: int, end: int) -> TextRange:
         """Translate item-relative Python offsets to the existing ledger unit."""
@@ -85,6 +90,8 @@ class _Entry:
     encoded: bytes
     refs: tuple[str, ...] = ()
     role: str = "note"
+    source_range: tuple[int, int] | None = None
+    unresolved_unicode: tuple[int, ...] = ()
 
     @property
     def characters(self) -> int:
@@ -100,6 +107,7 @@ class _Reading:
     offset: int
     lanes: tuple[tuple[int, int, int], ...]
     references: tuple[tuple[int, int, str], ...] = ()
+    source_copies: tuple[tuple[int, int, int], ...] = ()
 
     def entry(self, start: int, end: int, part: int = 1, *, fragment: bool = False) -> _Entry:
         key = self.id if part == 1 else f"{self.id}.{part}"
@@ -118,7 +126,13 @@ class _Reading:
         if fragment and note_id is not None:
             data["fragment"] = True
         origin = BatchOrigin(self.element.id, TextRange(self.unit, self.offset+start, self.offset+end), pages, note_id)
-        return _Entry(key, origin, canonical_json(data).encode("utf-8"), refs, role)
+        source_range = None
+        if role != "note":
+            ranges = [(max(a,start)-a+old,min(b,end)-a+old) for a,b,old in self.source_copies
+                      if a<end and start<b]
+            source_range = (ranges[0][0],ranges[-1][1]) if ranges else (self.offset+start,self.offset+end)
+        unknown = tuple(m.start() for m in re.finditer("\ufffd",data["text"])) if "\ufffd" in data["text"] else ()
+        return _Entry(key, origin, canonical_json(data).encode("utf-8"), refs, role, source_range,unknown)
 
 
 @dataclass(slots=True)
@@ -342,6 +356,49 @@ def _native_spans(element: EditorialElement, start: int, end: int) -> Iterator[t
                 yield n.page, a, b
 
 
+def _normalized_readings(ledger: NormalizationLedger, readings: list[_Reading],
+                         uncertain: dict[int, list[tuple[int, int]]]) -> tuple[
+    NormalizationLedger, list[_Reading],
+]:
+    normalizer = EditorialNormalizer(ledger)
+    changed = {}
+    for reading in readings:
+        start,end = reading.offset,reading.offset+len(reading.text)
+        protected = [(a,b) for a,b,_ in reading.references]
+        if reading.element.role == "note":
+            separators = tuple((b,c) for (_,_,b),(_,c,_) in zip(reading.lanes,reading.lanes[1:]) if b<c)
+        else:
+            separators = []
+            for c in reading.element.provenance.contributions:
+                if c.output.start>=end or start>=c.output.end:
+                    continue
+                if c.synthetic:
+                    separators.append((max(c.output.start,start)-start,min(c.output.end,end)-start))
+                for n in c.native:
+                    for a,b in uncertain.get(n.page,()):
+                        if a<n.end and n.start<b:
+                            delta = c.output.start-n.start-start
+                            protected.append((delta+max(a,n.start),delta+min(b,n.end)))
+        edits = normalizer.edits(reading.text,TextRange(reading.unit,start,end),tuple(separators),tuple(protected))
+        if edits.removed:
+            changed[reading.id] = (reading.text,edits)
+    ledger,normalized = record_readings(ledger,changed)
+    result = []
+    for reading in readings:
+        if reading.id in changed:
+            _,edits = changed[reading.id]
+            cuts = {p for _,a,b in reading.lanes for p in (a,b)}
+            cuts.update(p for a,b,_ in reading.references for p in (a,b))
+            boundaries = {p:edits.map_offset(p) for p in cuts}
+            lanes = tuple((page,boundaries[a],boundaries[b]) for page,a,b in reading.lanes
+                          if boundaries[a]<boundaries[b])
+            refs = tuple((boundaries[a],boundaries[b],n) for a,b,n in reading.references)
+            reading = replace(reading,text=normalized[reading.id],unit=f"m26:payload-reading:{reading.id}",offset=0,
+                              lanes=lanes,references=refs,source_copies=edits.copies(len(reading.text)))
+        result.append(reading)
+    return ledger,result
+
+
 def build_editorial_batches(classified: EditorialClassification, extraction_id: str,
                             policy: BatchPolicy = BatchPolicy(), *,
                             session_id: str | None = None) -> EditorialBatchSet:
@@ -349,14 +406,13 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
         raise ValueError("Missing local session or extraction identity")
     note_elements = [e for e in classified.elements if e.role == "note"]
     ledger, readings = _note_readings(classified, note_elements)
-    note_ids, note_readings = {}, {}
+    note_ids, note_readings = {}, []
     for index, element in enumerate(note_elements, 1):
         text, lanes = readings[element.id]
         if text.strip():
             reading = _Reading(element, f"n{index}", text, element.id, 0, lanes)
-            whole = reading.entry(0, len(text))
-            note_ids[whole.origin.note_id] = reading.id
-            note_readings[reading.id] = (reading, whole)
+            note_ids[element.note_intervals[0].note_id] = reading.id
+            note_readings.append(reading)
 
     references = defaultdict(list)
     for ref in classified.source.references:
@@ -391,21 +447,25 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
         if text.strip():
             placed_references += len(refs)
             reading = _Reading(element, f"b{next_id}", text, element.provenance.unit, start, lanes, refs)
-            body_readings.append((reading, reading.entry(0, len(text))))
+            body_readings.append(reading)
     if placed_references != sum(map(len,references.values())):
         raise ValueError("A usable editorial reference crosses editorial views or has no readable block")
 
-    limits = _note_limits(body_readings, note_readings, policy.max_bytes)
-    notes = {entry.id: entry for key,(reading,whole) in note_readings.items()
+    ledger,prepared = _normalized_readings(ledger,[*note_readings,*body_readings],uncertain)
+    note_units = {r.id:(r,r.entry(0,len(r.text))) for r in prepared[:len(note_readings)]}
+    body_units = [(r,r.entry(0,len(r.text))) for r in prepared[len(note_readings):]]
+    limits = _note_limits(body_units, note_units, policy.max_bytes)
+    notes = {entry.id: entry for key,(reading,whole) in note_units.items()
              for entry in _pieces(reading, whole, policy.characters, policy.max_bytes, {}, limits[key])}
-    blocks = [entry for reading,whole in body_readings
+    blocks = [entry for reading,whole in body_units
               for entry in _pieces(reading, whole, policy.characters, policy.max_bytes, notes)]
 
     drafts = _pack(blocks, notes, policy)
     _place_remaining_notes(drafts, notes, note_elements, classified, policy)
     origins = {e.id: e.origin for e in (*blocks, *notes.values())}
+    unresolved = {e.id:e.unresolved_unicode for e in (*blocks,*notes.values()) if e.unresolved_unicode}
     return EditorialBatchSet(session_id if session_id is not None else extraction_id, extraction_id,
-                             policy, tuple(d.finish(i) for i,d in enumerate(drafts, 1)), origins, ledger)
+                             policy, tuple(d.finish(i) for i,d in enumerate(drafts, 1)), origins, ledger, unresolved)
 
 
 def _pack(blocks: list[_Entry], notes: dict[str, _Entry], policy: BatchPolicy) -> list[_Draft]:
@@ -444,8 +504,8 @@ def _place_remaining_notes(drafts: list[_Draft], notes: dict[str, _Entry], eleme
     by_page = defaultdict(list)
     for i, draft in enumerate(drafts):
         for block in draft.blocks:
-            span = block.origin.span
-            for page, a, b in _native_spans(body[block.origin.element_id], span.start, span.end):
+            start,end = block.source_range
+            for page, a, b in _native_spans(body[block.origin.element_id], start, end):
                 by_page[page].append((i, a, b))
     dedicated = _Draft()
     for note in notes.values():
