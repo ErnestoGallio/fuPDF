@@ -1,6 +1,6 @@
 """Offline M26.4 payloads and their separate, local ledger binding."""
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from copy import copy
 from dataclasses import asdict, dataclass, field
@@ -89,6 +89,36 @@ class _Entry:
     @property
     def characters(self) -> int:
         return self.origin.span.end - self.origin.span.start
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    element: EditorialElement
+    id: str
+    text: str
+    unit: str
+    offset: int
+    lanes: tuple[tuple[int, int, int], ...]
+    references: tuple[tuple[int, int, str], ...] = ()
+
+    def entry(self, start: int, end: int, part: int = 1, *, fragment: bool = False) -> _Entry:
+        key = self.id if part == 1 else f"{self.id}.{part}"
+        pages = tuple(dict.fromkeys(page for page, a, b in self.lanes if a < end and start < b))
+        refs = tuple(dict.fromkeys(n for a, b, n in self.references if start <= a and b <= end))
+        role = self.element.role
+        note_id = self.element.note_intervals[0].note_id if role == "note" else None
+        data = {"id": key}
+        if role != "note":
+            data["type"] = role
+        data.update(pages=pages, text=self.text[start:end])
+        if refs:
+            data["refs"] = refs
+        if note_id is not None and self.element.incomplete:
+            data["partial"] = True
+        if fragment and note_id is not None:
+            data["fragment"] = True
+        origin = BatchOrigin(self.element.id, TextRange(self.unit, self.offset+start, self.offset+end), pages, note_id)
+        return _Entry(key, origin, canonical_json(data).encode("utf-8"), refs, role)
 
 
 @dataclass(slots=True)
@@ -188,44 +218,36 @@ def _boundaries(text: str) -> tuple[list[int], list[int], list[int]]:
     return result[0], result[1], result[2]
 
 
-def _pieces(element: EditorialElement, identity: str, text: str, unit: str, offset: int,
-            lanes: tuple[tuple[int, int, int], ...], references: tuple[tuple[int, int, str], ...],
-            policy: BatchPolicy) -> list[_Entry]:
-    if not text.strip():
-        return []
-    is_note = element.role == "note"
-    note_id = element.note_intervals[0].note_id if is_note else None
-    overhead = _BLOCKS_BYTES + (_NOTES_BYTES if is_note else 0)
-
-    def entry(start: int, end: int, part: int) -> _Entry:
-        key = identity if part == 1 else f"{identity}.{part}"
-        pages = tuple(dict.fromkeys(page for page, a, b in lanes if a < end and start < b))
-        refs = tuple(dict.fromkeys(n for a, b, n in references if start <= a and b <= end))
-        data = {"id": key}
-        if not is_note:
-            data["type"] = element.role
-        data.update(pages=pages, text=text[start:end])
-        if refs:
-            data["refs"] = refs
-        if element.incomplete and is_note:
-            data["partial"] = True
-        origin = BatchOrigin(element.id, TextRange(unit, offset + start, offset + end), pages, note_id)
-        return _Entry(key, origin, canonical_json(data).encode("utf-8"), refs, element.role)
-
-    if len(text) <= policy.characters:
-        whole = entry(0, len(text), 1)
-        if len(whole.encoded) + overhead <= policy.max_bytes:
-            return [whole]
-    graphemes, words, sentences = _boundaries(text)
+def _safe_boundaries(reading: _Reading) -> tuple[list[int], list[int], list[int]]:
+    graphemes, words, sentences = _boundaries(reading.text)
     # Keep a usable marker together. Word/sentence candidates must themselves
     # be safe grapheme boundaries according to the same Unicode version.
     blocked = set()
-    for a, b, _ in references:
+    for a, b, _ in reading.references:
         blocked.update(range(a + 1, b))
     graphemes = [p for p in graphemes if p not in blocked]
     safe = set(graphemes)
-    words = [p for p in words if p in safe]
-    sentences = [p for p in sentences if p in safe]
+    return graphemes, [p for p in words if p in safe], [p for p in sentences if p in safe]
+
+
+def _pieces(reading: _Reading, whole: _Entry, characters: int, max_bytes: int,
+            leads: dict[str, _Entry], lead_limit: int | None = None) -> list[_Entry]:
+    text = reading.text
+    is_note = whole.role == "note"
+    overhead = _BLOCKS_BYTES + (_NOTES_BYTES if is_note else 0)
+
+    def fits(entry: _Entry, part: int) -> bool:
+        if is_note:
+            limit = lead_limit if part == 1 and lead_limit is not None else max_bytes-overhead
+            return len(entry.encoded) <= limit
+        size = len(entry.encoded) + overhead
+        if entry.refs:
+            size += _NOTES_BYTES-1 + sum(len(leads[n].encoded)+1 for n in entry.refs)
+        return size <= max_bytes
+
+    if (is_note or len(text) <= characters) and fits(whole, 1):
+        return [whole]
+    graphemes, words, sentences = _safe_boundaries(reading)
     pieces = []
     start = 0
     visible = re.compile(r"\S")
@@ -237,18 +259,18 @@ def _pieces(element: EditorialElement, identity: str, text: str, unit: str, offs
         # or a whitespace run must stay with its neighbor, allow that unit only
         # when it fits the hard byte budget.
         minimum = bisect_right(graphemes, first_visible) + 1
-        upper = max(minimum, bisect_right(graphemes, start + policy.characters))
+        upper = len(graphemes) if is_note else max(minimum, bisect_right(graphemes, start+characters))
         lo, hi = first, upper
         part = len(pieces) + 1
         while lo < hi:
             mid = (lo + hi) // 2
-            candidate = entry(start, graphemes[mid], part)
-            if len(candidate.encoded) + overhead <= policy.max_bytes:
+            candidate = reading.entry(start, graphemes[mid], part, fragment=is_note)
+            if fits(candidate, part):
                 lo = mid + 1
             else:
                 hi = mid
         if lo < minimum:
-            raise ValueError(f"An indivisible editorial span exceeds the payload byte limit: {identity}")
+            raise ValueError(f"An indivisible editorial span and its notes exceed the payload byte limit: {reading.id}")
         end = graphemes[lo - 1]
         if end < len(text):
             # Prefer a reasonably full sentence, then a word. A suffix made
@@ -260,15 +282,53 @@ def _pieces(element: EditorialElement, identity: str, text: str, unit: str, offs
                     end = preferred[index]
                     break
             if end > last_visible:
-                if len(entry(start, len(text), part).encoded) + overhead <= policy.max_bytes:
+                if fits(reading.entry(start, len(text), part, fragment=is_note), part):
                     end = len(text)
                 else:
                     end = graphemes[bisect_right(graphemes, last_visible) - 1]
                     if end <= first_visible:
-                        raise ValueError(f"Whitespace cannot fit with adjacent editorial text: {identity}")
-        pieces.append(entry(start, end, part))
+                        raise ValueError(f"Whitespace cannot fit with adjacent editorial text: {reading.id}")
+        pieces.append(reading.entry(start, end, part, fragment=is_note))
         start = end
     return pieces
+
+
+def _note_limits(body: list[tuple[_Reading, _Entry]], notes: dict[str, tuple[_Reading, _Entry]],
+                 max_bytes: int) -> dict[str, int]:
+    """Reserve a stable lead size only where a complete note cannot fit with its marker."""
+    per_note = max_bytes - _BLOCKS_BYTES - _NOTES_BYTES
+    limits = {key: per_note for key in notes}
+    for reading, whole in body:
+        if not whole.refs or (_BLOCKS_BYTES + _NOTES_BYTES - 1 + len(whole.encoded)
+                              + sum(len(notes[n][1].encoded)+1 for n in whole.refs) <= max_bytes):
+            continue
+        graphemes, _, _ = _safe_boundaries(reading)
+        anchors = {(graphemes[i-1] if (i := bisect_right(graphemes,a)) else 0,
+                    graphemes[bisect_left(graphemes,b)]) for a,b,_ in reading.references}
+        for start, end in sorted(anchors):
+            block = reading.entry(start, end, len(graphemes))
+            available = per_note-len(block.encoded)-len(block.refs)+1
+            sizes = {n: min(limits[n],len(notes[n][1].encoded)) for n in block.refs}
+            if sum(sizes.values()) <= available:
+                continue
+            minimum = {}
+            for n in block.refs:
+                note, whole_note = notes[n]
+                boundaries, _, _ = _safe_boundaries(note)
+                first_text = re.search(r"\S",note.text).start()
+                stop = boundaries[bisect_right(boundaries,first_text)]
+                minimum[n] = min(len(whole_note.encoded),len(note.entry(0,stop,fragment=True).encoded))
+            spare = available-sum(minimum.values())
+            if spare < 0:
+                raise ValueError(f"An indivisible marker and its note fragments exceed the payload byte limit: {reading.id}")
+            # Give context and note text room where possible. Small complete notes
+            # keep their full space, and the largest notes absorb the reduction.
+            spare = max(0, spare-min(spare//2, len(block.encoded)))
+            for index,n in enumerate(sorted(sizes, key=lambda n: (sizes[n]-minimum[n],n))):
+                extra = min(max(0,sizes[n]-minimum[n]),spare//(len(sizes)-index))
+                limits[n] = min(limits[n], minimum[n]+extra)
+                spare -= extra
+    return limits
 
 
 def _native_spans(element: EditorialElement, start: int, end: int) -> Iterator[tuple[int, int, int]]:
@@ -289,17 +349,20 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
         raise ValueError("Missing local session or extraction identity")
     note_elements = [e for e in classified.elements if e.role == "note"]
     ledger, readings = _note_readings(classified, note_elements)
-    note_ids, notes = {}, {}
+    note_ids, note_readings = {}, {}
     for index, element in enumerate(note_elements, 1):
         text, lanes = readings[element.id]
-        parts = _pieces(element, f"n{index}", text, element.id, 0, lanes, (), policy)
-        if parts:
-            note_ids[parts[0].origin.note_id] = parts[0].id
-            notes.update((n.id, n) for n in parts)
+        if text.strip():
+            reading = _Reading(element, f"n{index}", text, element.id, 0, lanes)
+            whole = reading.entry(0, len(text))
+            note_ids[whole.origin.note_id] = reading.id
+            note_readings[reading.id] = (reading, whole)
 
     references = defaultdict(list)
     for ref in classified.source.references:
-        if ref.usable and ref.original.target_note_id in note_ids:
+        if ref.usable:
+            if ref.original.target_note_id not in note_ids:
+                raise ValueError("A usable editorial reference has no readable note")
             loc, = ref.locations
             references[loc.paragraph_id].append((loc.start, loc.end, note_ids[ref.original.target_note_id]))
 
@@ -307,24 +370,36 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
     for unresolved in classified.source.projection.uncertain:
         r = unresolved.source
         uncertain[r.page].append((r.start, r.end))
-    blocks = []
+    body_readings = []
     next_id = 0
+    placed_references = 0
     for element in classified.elements:
         if element.role == "note":
             continue
         next_id += 1
         start, end = element.output_range
-        if (not policy.include_accessories and element.role in _ACCESSORY
+        para = element.paragraph
+        refs = tuple((a-start, b-start, n) for a,b,n in sorted(references.get(para.id, ())) if start <= a and b <= end)
+        if (not policy.include_accessories and element.role in _ACCESSORY and not refs
                 and not any(a < right and left < b for page, a, b in _native_spans(element, start, end)
                             for left, right in uncertain.get(page, ()))):
             continue
-        para = element.paragraph
         lanes = tuple((p.source.page, max(p.paragraph_start, start)-start,
                        min(p.paragraph_end, end)-start)
                       for p in para.portions if p.paragraph_start < end and start < p.paragraph_end)
-        refs = tuple((a-start, b-start, n) for a,b,n in sorted(references[para.id]) if start <= a and b <= end)
-        blocks.extend(_pieces(element, f"b{next_id}", classified.text(element), element.provenance.unit,
-                              start, lanes, refs, policy))
+        text = classified.text(element)
+        if text.strip():
+            placed_references += len(refs)
+            reading = _Reading(element, f"b{next_id}", text, element.provenance.unit, start, lanes, refs)
+            body_readings.append((reading, reading.entry(0, len(text))))
+    if placed_references != sum(map(len,references.values())):
+        raise ValueError("A usable editorial reference crosses editorial views or has no readable block")
+
+    limits = _note_limits(body_readings, note_readings, policy.max_bytes)
+    notes = {entry.id: entry for key,(reading,whole) in note_readings.items()
+             for entry in _pieces(reading, whole, policy.characters, policy.max_bytes, {}, limits[key])}
+    blocks = [entry for reading,whole in body_readings
+              for entry in _pieces(reading, whole, policy.characters, policy.max_bytes, notes)]
 
     drafts = _pack(blocks, notes, policy)
     _place_remaining_notes(drafts, notes, note_elements, classified, policy)
@@ -339,34 +414,22 @@ def _pack(blocks: list[_Entry], notes: dict[str, _Entry], policy: BatchPolicy) -
     current = _Draft()
     empty = _Draft()
 
-    def attachable(draft: _Draft, block: _Entry) -> tuple[_Entry, ...]:
-        attached = []
-        for note_id in block.refs:
-            note = notes[note_id]
-            if note_id not in draft.notes and draft.fits(policy, (block,), (*attached, note)):
-                attached.append(note)
-        return tuple(attached)
+    def needed(draft: _Draft, group: tuple[_Entry, ...]) -> tuple[_Entry, ...]:
+        return tuple(notes[n] for n in dict.fromkeys(n for b in group for n in b.refs) if n not in draft.notes)
 
     for i, block in enumerate(blocks):
         group = (block,)
-        adjacent = blocks[i+1:i+2] if block.role == "heading" else []
-        for lookahead in (group + tuple(adjacent), group) if adjacent else (group,):
-            pertinent = tuple(notes[n] for n in dict.fromkeys(n for b in lookahead for n in b.refs))
-            if empty.fits(policy, lookahead, pertinent):
-                pending = tuple(n for n in pertinent if n.id not in current.notes)
-                if current.blocks and not current.fits(policy, lookahead, pending):
-                    drafts.append(current)
-                    current = _Draft()
-                break
-        else:
-            # An intact block outranks its optional colocated copy. A genuine
-            # ref can point outside this batch when nothing will fit together.
-            already_present = sum(n in current.notes for n in block.refs)
-            if current.blocks and (not current.fits(policy, group) or
-                                   len(attachable(empty, block)) > already_present + len(attachable(current, block))):
-                drafts.append(current)
-                current = _Draft()
-        current.add(group, attachable(current, block))
+        prospective = group + tuple(blocks[i+1:i+2]) if block.role == "heading" else group
+        if not empty.fits(policy, prospective, needed(empty, prospective)):
+            prospective = group
+        if current.blocks and not current.fits(policy, prospective, needed(current, prospective)):
+            drafts.append(current)
+            current = _Draft()
+        pertinent = needed(current, group)
+        _, size = current.cost(group, pertinent)
+        if size > policy.max_bytes:
+            raise ValueError(f"An indivisible editorial span and its notes exceed the payload byte limit: {block.id}")
+        current.add(group, pertinent)
     if current.blocks:
         drafts.append(current)
     return drafts

@@ -157,7 +157,8 @@ def _native_roles(source: ProjectedReconstruction) -> dict[tuple[int,int,int], t
     for i,(page,lines,evidence) in enumerate(zip(pages,rows,source.layout_evidence,strict=True)):
         known = {}
         for offset,reason in evidence.autonomous:
-            role = "page_number" if reason == "folio" else "caption" if reason.startswith("autonomous_caption") else "heading"
+            role = ("page_number" if reason == "folio" else "caption" if reason.startswith("autonomous_caption")
+                    else "unknown" if reason == "autonomous_credit_boundary" else "heading")
             known[offset] = (role, "m26.2b_" + reason.split(":")[0])
         for series, parse, reason in ((arabic,int,"marginal_arabic_progression"),
                                       (roman,_roman,"marginal_roman_progression")):
@@ -182,21 +183,58 @@ def _native_roles(source: ProjectedReconstruction) -> dict[tuple[int,int,int], t
     return result
 
 
+def _wrapped_tail(previous: NativeLine, tail: NativeLine, earlier: NativeLine | None,
+                  evidence: LayoutEvidence) -> bool:
+    em = previous.size
+    gap = tail.bbox[1]-previous.bbox[1]
+    same_block = previous.block == tail.block and previous.line+1 == tail.line and gap <= 1.75*em
+    separate_rows = (earlier is not None and earlier.page == tail.page and evidence.prose
+                     and earlier.block+1 == previous.block == tail.block-1
+                     and earlier.line == previous.line == tail.line == 0 and _compatible(earlier,previous)
+                     and gap <= 2.05*em and abs(gap-(previous.bbox[1]-earlier.bbox[1])) <= .14*em
+                     and abs(earlier.bbox[0]-previous.bbox[0]) <= .35*em
+                     and abs(tail.bbox[0]-previous.bbox[0]) <= .35*em
+                     and abs(earlier.bbox[2]-previous.bbox[2]) <= .55*em
+                     and previous.bbox[2] >= evidence.right-.7*em and _width(tail) <= .55*_width(previous))
+    return (previous.page == tail.page and (same_block or separate_rows)
+            and _compatible(previous,tail) and not _closed(previous) and not _style(tail, 16)
+            and tail.text.lstrip()[:1].islower()
+            and gap >= .75*em and tail.bbox[0] <= previous.bbox[0]+.55*em
+            and tail.bbox[2] <= previous.bbox[2]+.55*em)
+
+
 def classify_editorial(source: ProjectedReconstruction) -> EditorialClassification:
     if (not source.editorial_layout
             or tuple(e.page for e in source.layout_evidence) != tuple(p.page for p in source.pages)):
         raise ValueError("Classification requires the bound M26.2b layout")
     native = _native_roles(source)
+    rows = {(l.page,l.block,l.line):l for page in source.projection.original for l in page.lines}
+    uncertain = defaultdict(list)
+    for item in source.projection.uncertain:
+        uncertain[item.source.page].append(item.source)
     elements = []
     for paragraph, provenance in zip(source.body.paragraphs,source.provenance,strict=True):
         fallback = ("unknown","insufficient_independent_role_evidence")
         fragments = []
+        native_keys = tuple(dict.fromkeys((n.page,n.block,n.line) for c in provenance.contributions for n in c.native))
+        tail_key = native_keys[-1] if len(native_keys)>=2 else None
+        if tail_key is not None:
+            last, previous = rows.get(tail_key), rows.get(native_keys[-2])
+            earlier = rows.get(native_keys[-3]) if len(native_keys)>=3 else None
+            previous_role = native.get(native_keys[-2], fallback)
+            if (last is None or previous is None or previous_role[0] != "paragraph"
+                    or native.get(tail_key, fallback) != fallback
+                    or not _wrapped_tail(previous,last,earlier,source.layout_evidence[last.page-1])
+                    or any(r.start < last.native_start+len(last.text) and last.native_start < r.end
+                           for r in uncertain.get(last.page, ()))):
+                tail_key = None
         for c in provenance.contributions:
             if c.synthetic:
                 role = fragments[-1][2] if fragments else fallback
             else:
                 n, = c.native
-                role = native.get((n.page,n.block,n.line), fallback)
+                key = (n.page,n.block,n.line)
+                role = previous_role if key == tail_key else native.get(key, fallback)
             if fragments and fragments[-1][2] == role:
                 fragments[-1] = (fragments[-1][0],c.output.end,role)
             else:

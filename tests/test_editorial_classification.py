@@ -2,6 +2,7 @@ import pytest
 from dataclasses import replace
 
 from pdf_annotator.domain.editorial_classification import classify_editorial
+from pdf_annotator.domain.note_projection import NativeInterval, UncertainResidual
 from tests.test_editorial_layout import WRAP, body_row, page, rebuild
 
 
@@ -70,3 +71,32 @@ def test_folio_progression_takes_priority_over_bold_block_evidence():
     overridden = replace(hint,autonomous=((folio.native_start,"autonomous_heading_boundary:mock"),))
     result = classify_editorial(replace(source,layout_evidence=(overridden,source.layout_evidence[1])))
     assert [result.text(e).strip() for e in result.elements if e.role=="page_number"] == ["12","13"]
+
+
+def test_short_native_tail_inherits_only_inside_same_supported_paragraph():
+    evidence, ctx = page(1,[*prose(), body_row("coda breve.",266, right=125)], (4,))
+    lines = tuple(replace(l, block=0, line=i) for i,l in enumerate(evidence.lines))
+    origins = tuple(replace(l, block=0, line=i) for i,l in enumerate(ctx.source.lines))
+    source = rebuild((replace(evidence,lines=lines),replace(ctx,source=replace(ctx.source,lines=origins))))
+    result = classify_editorial(source)
+    assert len(result.elements) == 1 and result.elements[0].role == "paragraph"
+    assert result.text(result.elements[0]).endswith("coda breve.")
+    tail = lines[-1]
+    uncertain = UncertainResidual(NativeInterval(1,tail.native_start,tail.native_start+len(tail.text)),(),("fixture",))
+    marked = classify_editorial(replace(source,projection=replace(source.projection,uncertain=(uncertain,))))
+    assert [e.role for e in marked.elements] == ["paragraph", "unknown"]
+    linewise = classify_editorial(rebuild((evidence,ctx)))
+    assert len(linewise.elements) == 1 and linewise.elements[0].role == "paragraph"
+    independent = classify_editorial(rebuild(page(1,[*prose(),body_row("coda breve.",280,right=125)],(4,))))
+    assert independent.elements[-1].role == "unknown"
+
+
+def test_sparse_folio_requires_both_dense_anchors_and_does_not_join_prose():
+    left = page(1,[*prose(),body_row("7",749,60,74)])
+    image = page(2,[body_row("8",749,535,550)])
+    right = page(3,[body_row("9",749,60,74),*prose()])
+    result = classify_editorial(rebuild(left,image,right))
+    assert [result.text(e).strip() for e in result.elements if e.role == "page_number"] == ["7","8","9"]
+    assert all(p.pages in ((1,),(2,),(3,)) for p in result.source.body.paragraphs)
+    unmatched = classify_editorial(rebuild(left,page(2,[body_row("42",749,535,550)]),right))
+    assert not any(e.role=="page_number" and unmatched.text(e).strip()=="42" for e in unmatched.elements)

@@ -1416,6 +1416,22 @@ seven sealed sources. Verify the essays 58/59 notes, 4a recovered notes and
 validated multipage notes. Measure payload sizes, metadata, exclusions, note
 duplication and packing time. Run the relevant regressions and whitespace check.
 
+## M26.4a — Editorial refinement and complete batch references
+
+**AT-COHESION-01 — Editorial boundaries.** Compare the essays batch 7 source
+pages and sealed control pages. Keep confirmed tails, separate the supported
+section transition and recognize the image-page folio without joining prose
+across it. Retain titles, captions and uncertain residuals.
+
+**AT-COHESION-02 — Local references.** Require refs to resolve in every payload.
+Exercise residual space, soft overage, exact UTF-8 byte limit, multiple notes,
+repeated notes, indivisible Unicode spans and unrepresentable inputs.
+
+**AT-COHESION-03 — Coverage and cost.** Replay the seven PDFs in both modes
+and the reduced budget cases. Verify roles, manifests, ledger, exclusive note
+ownership, both partial and fragment flags, and compare dimensions and cost
+with the M26.4 baseline. Run targeted regressions only.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

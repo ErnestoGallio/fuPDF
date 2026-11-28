@@ -73,6 +73,22 @@ def test_two_parallel_lanes_stay_in_native_order_and_are_reported():
     assert any("parallel_text_tracks_without_supported_order" in row.reasons for row in result.boundaries)
 
 
+def test_sparse_bold_divider_separates_credit_and_fresh_section():
+    left = page(1,[body_row(WRAP,120),body_row(WRAP,134),body_row(WRAP+".",148),
+                   body_row("Firma Autrice",200,425,540)])
+    divider, ctx = page(2,[("Titolo della sezione",220,250,380,16)])
+    row, = divider.lines
+    divider = replace(divider, lines=(replace(row,size=22,spans=(replace(row.spans[0],size=22),)),))
+    opening = page(3,[body_row(WRAP,120),body_row(WRAP,134),body_row(WRAP+".",148)])
+    source = rebuild(left,(divider,ctx),opening)
+    assert [p.pages for p in source.body.paragraphs] == [(1,),(1,),(2,),(3,)]
+    assert source.body.paragraphs[1].text.strip() == "Firma Autrice"
+    assert source.body.paragraphs[2].text.strip() == "Titolo della sezione"
+    plain = replace(divider,lines=(replace(row,size=22,spans=(replace(row.spans[0],flags=0),)),))
+    control = rebuild(left,(plain,ctx),opening)
+    assert not control.layout_evidence[1].autonomous
+
+
 def test_caption_and_motivated_indent_boundaries_preserve_normal_wrapping():
     opening = page(1, [
         ("Figura 1. Didascalia con testo autonomo.", 60, 77, 300, 2),

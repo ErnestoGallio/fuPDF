@@ -780,11 +780,8 @@ IDs identify original views and distinct fragments under the same policy.
 Usable M26.2a links determine `refs`. Referenced notes can repeat with the
 same ID. An unlinked note goes to the fitting batch with most pages in
 common, then shortest native text distance and earliest batch. Dedicated
-batches carry notes without a fitting body batch and continuation fragments
-of oversized notes. In an over-budget association the valid `refs` entry
-still identifies the first note fragment, even if it has to be sent in
-another batch. A hard byte limit smaller than an indivisible span and its
-metadata rejects the export.
+batches carry unlinked notes without a fitting body batch and continuation
+fragments of oversized notes.
 
 Body spans refer directly to existing paragraph ledger units. Note
 readings extend a local ledger branch using the original native roots and
@@ -793,6 +790,29 @@ context. The original ledger and reconstruction stay intact. The separate
 manifest holds session and extraction identity, batch membership and hashes,
 and item-to-ledger ranges. M26.5 owns correction localization and M26.6
 owns application integration.
+
+### M26.4a editorial cohesion
+
+Classify an admissible final native wrap as part of the preceding prose
+view within the same paragraph. Require matching typography and syntactic
+continuation within one native block, or a repeated justified lane and
+regular spacing when native extraction emits consecutive single lines. Protect
+explicit roles and uncertain residuals. In the layout pass, use isolated
+sparse dividers, adjacent opening and closing typography, and corroborated
+folio progression from both sides of a sparse page. A folio-only page is a
+paragraph barrier. Use the same native rows, boundary path and normalization
+trace for any changed boundaries.
+
+The greedy packer considers a block and the union of its mandatory notes as
+one unit. Flush the preceding batch if needed. A lone such unit may exceed
+the character target under the hard serialized-byte ceiling. Before packing,
+limit body fragments by their actual refs and note sizes. If the byte limit
+cannot accommodate an indivisible marker with its complete note, allocate a
+stable lead across all references to that note. Each packed note fragment
+declares `fragment: true`, has its own range and ID, and shares the original
+note identity in the manifest. `partial: true` still describes original
+editorial ownership. Reject an unrepresentable marker/note combination.
+Every payload is closed over its refs, even under reduced budgets.
 
 ### 5.1 Intra-document priority classes
 

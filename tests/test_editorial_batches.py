@@ -8,6 +8,7 @@ from pdf_annotator.domain.editorial_batches import BatchPolicy, build_editorial_
 from pdf_annotator.domain.editorial_classification import classify_editorial
 from pdf_annotator.domain.normalization_ledger import NativeOriginResolver, validate_ledger
 from pdf_annotator.domain.note_detection import detect_notes
+from pdf_annotator.domain.note_evidence import placement
 from pdf_annotator.domain.note_projection import NativeInterval, UncertainResidual
 from pdf_annotator.domain.projected_reconstruction import reconstruct_projected
 from tests.m25_note_delimitation_fixtures import native_case
@@ -177,16 +178,86 @@ def test_long_block_fragments_preserve_unicode_text_and_repeated_offsets():
 
 def test_oversized_linked_note_retains_distinct_fragments_and_real_reference():
     view = view_fixture("multiparagraph")
-    result = batches(view, characters=44, max_bytes=128)
+    result = batches(view, characters=44, max_bytes=165)
     notes = items(result, "notes")
     ids = [n["id"] for n in notes]
     assert len(notes) >= 2 and ids == list(dict.fromkeys(ids))
     assert any(not d["blocks"] and d.get("notes") for d in decoded(result))
+    assert all(n["fragment"] is True and "partial" not in n for n in notes)
+    assert_local_refs(result)
     assert set(chain.from_iterable(b.get("refs", ()) for b in items(result, "blocks"))) == {"n1"}
     assert all(result.origins[key].note_id == "n1" for key in ids)
     element, = [e for e in view.elements if e.role == "note"]
     recovered = "".join(n["text"] for n in sorted(notes, key=lambda n: result.origins[n["id"]].span.start))
     assert recovered == view.text(element).replace("\n", " ")
+
+
+def assert_local_refs(output):
+    for batch in decoded(output):
+        ids = {n["id"] for n in batch.get("notes", ())}
+        assert all(set(b.get("refs", ())) <= ids for b in batch["blocks"])
+
+
+def sized_linked_view(body, note, *, before=None):
+    _, facts = build("simple")
+    native, context = page(1, [*([body_row(before, 70)] if before else []), body_row(body, 100),
+                              (note, 60, 600, 540, 0)], (0,) if before else ())
+    body_line, note_line = native.lines[-2:]
+    content = placement(note_line)
+    label = placement(note_line,0,1)
+    old_note, = facts.notes
+    old_ref, = facts.references
+    note = replace(old_note, original_text=note, label_placement=label, content=(content,),
+                   evidence=old_note.evidence+("near_horizontal_separator",),
+                   segments=(replace(old_note.segments[0], lines=(content,)),))
+    marker = placement(body_line,len(body)-1,len(body))
+    reference = replace(old_ref, visible_label=marker, insertion_offset=marker.native_range[0], context=body)
+    projection = editorial((native,), replace(facts, notes=(note,), references=(reference,)))
+    return classify_editorial(reconstruct_projected(projection,(context,),layout=True))
+
+
+def test_ordinary_paragraph_and_note_may_exceed_soft_character_target_together():
+    body = ("Paragrafo con testo continuo. " * 380)[:10999] + "1"
+    note = "1 " + ("Nota con testo completo. " * 90)[:1998]
+    view = sized_linked_view(body,note)
+    output = batches(view)
+    assert_local_refs(output)
+    [bundle] = [d for d in decoded(output) if any(b.get("refs") for b in d["blocks"])]
+    assert [b["text"].strip() for b in bundle["blocks"]] == [body]
+    assert [n["text"] for n in bundle["notes"]] == [note]
+    assert sum(len(r["text"]) for r in bundle["blocks"]+bundle["notes"]) >= 13000
+
+
+def test_linked_note_moves_with_block_when_only_block_fits_current_batch():
+    view = sized_linked_view("Un richiamo ben visibile1", "1 Una nota associata al testo.",
+                             before="Una breve parte precedente senza richiami.")
+    output = batches(view, characters=70)
+    assert_local_refs(output)
+    first, second = decoded(output)
+    assert "precedente" in first["blocks"][0]["text"] and "notes" not in first
+    assert second["blocks"][0]["refs"] == [second["notes"][0]["id"]]
+
+
+def test_all_references_on_one_block_have_local_notes_with_byte_pressure():
+    output = batches(view_fixture("multiple"), characters=65, max_bytes=160)
+    assert_local_refs(output)
+    assert {n for b in items(output,"blocks") for n in b.get("refs",())} == {"n1","n2"}
+    bigger = batches(view_fixture("multiple"), characters=1000)
+    assert any(b["refs"] == ["n1","n2"] for b in items(bigger,"blocks") if "refs" in b)
+
+
+def test_linked_marker_with_note_metadata_cannot_fit_impossible_byte_ceiling():
+    with pytest.raises(ValueError, match="indivisible"):
+        batches(view_fixture("multiparagraph"), characters=44, max_bytes=128)
+
+
+def test_packing_fragment_does_not_replace_editorial_partial_flag():
+    view = view_fixture("multiparagraph")
+    altered = replace(view, elements=tuple(replace(e,incomplete=True) if e.role=="note" else e for e in view.elements))
+    output = batches(altered, characters=44, max_bytes=175)
+    assert_local_refs(output)
+    notes = items(output,"notes")
+    assert len(notes) >= 2 and all(n["fragment"] and n["partial"] for n in notes)
 
 
 def test_heading_moves_into_next_batch_with_its_following_block():

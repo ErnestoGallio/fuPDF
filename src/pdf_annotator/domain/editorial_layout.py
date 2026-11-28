@@ -89,10 +89,10 @@ class _Page:
 
 
 def _folio(page: PageEvidence, rows: tuple[NativeLine, ...], pattern: re.Pattern[str] = _NUMBER,
-           *, colocated_footer: bool = False) -> NativeLine | None:
-    if len(rows) < 4:
+           *, colocated_footer: bool = False, sparse: bool = False) -> NativeLine | None:
+    if not rows or (len(rows) < 4 and not sparse):
         return None
-    candidates = [line for line in (rows if colocated_footer else (rows[0], rows[-1]))
+    candidates = [line for line in (rows if colocated_footer or len(rows) == 1 else (rows[0], rows[-1]))
                   if line.horizontal and pattern.fullmatch(line.text.strip())
                   and line.bbox[1] > .87 * page.height and _width(line) <= 3 * line.size
                   and all(other.bbox[3] < line.bbox[1] or colocated_footer
@@ -121,6 +121,49 @@ def _profile(page: PageEvidence, rows: tuple[NativeLine, ...]) -> tuple[float, f
     aligned = [l for l in wide if abs(l.bbox[2] - right) <= 1.3 * em and .9 * em <= l.size <= 1.1 * em]
     left = median(l.bbox[0] for l in aligned) if aligned else 0
     return em, left, right, len(aligned) >= max(3, .68 * len(wide))
+
+
+def _section_divider(page: PageEvidence, rows: tuple[NativeLine, ...], neighboring_em: float) -> bool:
+    if not neighboring_em or not 1 <= len(rows) <= 3:
+        return False
+    first, last = rows[0], rows[-1]
+    return (all(l.block == first.block and l.horizontal and _style(l, 16)
+                and l.size >= 1.35 * neighboring_em
+                and abs((l.bbox[0]+l.bbox[2])/2-page.width/2) <= .13*page.width for l in rows)
+            and .16*page.height <= first.bbox[1] <= .60*page.height
+            and last.bbox[3]-first.bbox[1] <= 5*neighboring_em
+            and 2 <= sum(len(l.text.split()) for l in rows) <= 12
+            and any(c.isalpha() for l in rows for c in l.text) and not _closed(last))
+
+
+def _opening_heading(page: PageEvidence, rows: tuple[NativeLine, ...], em: float) -> tuple[NativeLine, ...]:
+    if not em or not rows or rows[0].bbox[1] > .25*page.height:
+        return ()
+    first, *following = (tuple(group) for _, group in groupby(rows, key=lambda l: l.block))
+    if not following or not 1 <= len(first) <= 4:
+        return ()
+    body = following[0][0]
+    if (not _closed(first[0]) and all(l.horizontal and _style(l, 16) and l.size >= 1.04*em for l in first)
+            and sum(len(l.text.split()) for l in first) <= 18
+            and 1.25*em <= body.bbox[1]-first[-1].bbox[3] <= .16*page.height
+            and abs(first[0].bbox[0]-body.bbox[0]) <= em and len(body.text.split()) >= 6
+            and not _style(body, 16) and .88*em <= body.size <= 1.12*em):
+        return first
+    return ()
+
+
+def _closing_credit(rows: tuple[NativeLine, ...]) -> NativeLine | None:
+    if len(rows) < 3:
+        return None
+    previous, last = rows[-2:]
+    words = last.text.split()
+    if (last.horizontal and previous.block != last.block and _closed(previous)
+            and 2 <= len(words) <= 5 and all(word[:1].isupper() and word.isalpha() for word in words)
+            and last.size >= previous.size and last.bbox[1]-previous.bbox[3] >= 1.25*last.size
+            and abs(last.bbox[2]-max(l.bbox[2] for l in rows[:-1])) <= last.size
+            and last.bbox[0]-previous.bbox[0] >= 4*last.size):
+        return last
+    return None
 
 
 def _autonomous(
@@ -218,6 +261,8 @@ def _paragraph_indent(page: _Page, left: NativeLine, right: NativeLine, followin
 def _crossing(left: _Page, right: _Page) -> tuple[bool | None, LineMove | None, str]:
     if not left.rows or not right.rows:
         return False, None, "empty_physical_page_barrier"
+    if left.rows == (left.folio,) or right.rows == (right.folio,):
+        return False, None, "folio_only_page_barrier"
     before, after = left.rows[-1], right.rows[0]
     if left.autonomous.get(before.native_start) or right.move:
         return False, None, "independent_editorial_element_at_edge"
@@ -272,13 +317,38 @@ def plan_editorial_layout(
     retained = [tuple(l for l in p.lines if l.text.strip() and l.native_start not in owned.get(p.page, ()))
                 for p in projection.original]
     candidates = [_folio(p, rows) for p, rows in zip(projection.original, retained, strict=True)]
+    dense = tuple(candidates)
+    for i, (page, rows) in enumerate(zip(projection.original, retained, strict=True)):
+        if len(rows) >= 4 or (candidate := _folio(page, rows, sparse=True)) is None:
+            continue
+        peers = []
+        for j in range(max(0,i-2), min(len(dense),i+3)):
+            peer = dense[j]
+            if (peer is not None and _compatible(candidate,peer) and int(peer.text)-int(candidate.text)==j-i
+                    and abs(peer.bbox[1]/projection.original[j].height-candidate.bbox[1]/page.height) <= .025):
+                peers.append(j)
+        if any(j < i for j in peers) and any(j > i for j in peers):
+            candidates[i] = candidate
+    profiles = [_profile(p, rows) for p, rows in zip(projection.original, retained, strict=True)]
+    dividers = set()
+    for i, (page, rows) in enumerate(zip(projection.original, retained, strict=True)):
+        neighbor_sizes = [em for em, _, _, _ in profiles[max(0,i-2):i+3] if em]
+        if _section_divider(page, tuple(l for l in rows if l is not candidates[i]),
+                            median(neighbor_sizes) if neighbor_sizes else 0):
+            dividers.add(i)
     pages = []
     for i, (page, rows, context) in enumerate(zip(projection.original, retained, contexts, strict=True)):
         candidate = candidates[i]
-        folio = candidate if _confirmed_folio(candidate, candidates[i-1] if i else None,
-                                               candidates[i+1] if i+1 < len(candidates) else None) else None
-        em, left, right, prose = _profile(page, rows)
+        folio = candidate if candidate is not None and (dense[i] is None or _confirmed_folio(
+            candidate, candidates[i-1] if i else None, candidates[i+1] if i+1 < len(candidates) else None)) else None
+        em, left, right, prose = profiles[i]
         roles = _autonomous(rows, folio, em if prose else 0, right-left)
+        body = tuple(l for l in rows if l is not folio)
+        heading = body if i in dividers else _opening_heading(page, body, em) if i-1 in dividers else ()
+        if heading:
+            roles.update((row.native_start,f"autonomous_heading_boundary:{heading[0].native_start}") for row in heading)
+        if i+1 in dividers and (credit := _closing_credit(body)) is not None:
+            roles[credit.native_start] = "autonomous_credit_boundary"
         move = _move_heading(rows, roles, em)
         if move is not None and not _whole_line_move(page, move):
             move = None

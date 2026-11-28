@@ -889,6 +889,13 @@ minimal UTF-8 JSON from the M26.3 views and keep provenance in the local
 manifest and ledger. Compare both acquisition modes and M24 sizes on the
 seven PDFs. Deliver M26_4_REPORT.md and leave M26.4 uncommitted.
 
+### M26.4a — Editorial cohesion and self-contained payloads
+
+Consolidate M26.4 locally. Target AT-COHESION-01..03. Fix evidenced prose
+tails, local section boundaries and sparse folios. Keep each batch closed
+over its note references and run the reduced budgets as well as the seven-PDF
+comparison. Deliver M26_4A_REPORT.md and leave M26.4a uncommitted.
+
 ### M26.5 — Rigorous correction localization
 
 Resolve correction targets only with exact native provenance and confirmed

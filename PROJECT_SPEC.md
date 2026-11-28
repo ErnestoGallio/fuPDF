@@ -372,12 +372,19 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   bindings locally. Count both body
   and notes toward the 12,000-character default target and enforce a separate
   configurable serialized byte ceiling. Keep this path offline.
+- **M26.4a — Editorial cohesion.** Keep confirmed prose tails in their
+  paragraph views, distinguish strongly supported section boundaries and
+  identify sparse-page folios by corroborated progression. Every reference
+  resolves to a note in its own batch. The character target may yield to
+  one editorial block and its notes within the hard byte ceiling. An optional
+  `fragment: true` marks a packing fragment independently of editorial
+  incompleteness (`partial: true`).
 - **M26.5 — Rigorous correction localization.** Require exact source binding
   and confirmed native ranges or boundaries for usable corrections.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1–M26.4 are explicit offline routes. The historical M24, M25 and M26.2a
+M26.1–M26.4a are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.5 and later phases require separate
 authorization.
 
