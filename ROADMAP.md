@@ -884,7 +884,10 @@ PDFs and measure layout plus classification. Leave M26.3 uncommitted.
 
 ### M26.4 — Minimal JSON and batches
 
-Define the bounded textual payload and batching behavior over body and notes.
+Consolidate M26.3 locally before editing. Target AT-BATCH-01..04. Build the
+minimal UTF-8 JSON from the M26.3 views and keep provenance in the local
+manifest and ledger. Compare both acquisition modes and M24 sizes on the
+seven PDFs. Deliver M26_4_REPORT.md and leave M26.4 uncommitted.
 
 ### M26.5 — Rigorous correction localization
 

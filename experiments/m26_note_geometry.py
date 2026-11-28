@@ -7,6 +7,7 @@ from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any
 
@@ -63,7 +64,35 @@ def main() -> None:
     parser.add_argument("--policy", choices=("m25", "m26"), default="m25")
     parser.add_argument("--layout", action="store_true", help="Use the M26.2b editorial layout")
     parser.add_argument("--classify", action="store_true", help="Measure the M26.3 role views")
+    parser.add_argument("--batch-output", type=Path, help="New directory for minimal M26.4 payloads")
+    parser.add_argument("--batch-manifest", type=Path, help="Separate new local M26.4 manifest file")
+    parser.add_argument("--batch-characters", type=int, help="M26.4 text character target")
+    parser.add_argument("--max-payload-bytes", type=int, help="Hard M26.4 UTF-8 JSON limit per batch")
+    parser.add_argument("--include-accessories", action="store_true", help="Include running headers and page numbers")
     args = parser.parse_args()
+    packing = any(x is not None for x in (args.batch_output, args.batch_manifest, args.batch_characters,
+                                          args.max_payload_bytes)) or args.include_accessories
+    if packing and not args.classify:
+        parser.error("M26.4 options require --classify")
+    if packing:
+        from pdf_annotator.domain.editorial_batches import BatchPolicy, build_editorial_batches
+        defaults = BatchPolicy()
+        try:
+            batch_policy = BatchPolicy(
+                defaults.characters if args.batch_characters is None else args.batch_characters,
+                defaults.max_bytes if args.max_payload_bytes is None else args.max_payload_bytes,
+                args.include_accessories,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.batch_manifest and args.batch_manifest.exists():
+            parser.error("The local manifest file must be new")
+        if args.batch_output and args.batch_output.exists():
+            parser.error("The payload directory must be new")
+        if args.batch_manifest and args.batch_output and args.batch_output.resolve() in (
+            args.batch_manifest.resolve(), *args.batch_manifest.resolve().parents,
+        ):
+            parser.error("Keep the local manifest outside the payload directory")
     if args.layout and args.policy != "m26":
         parser.error("--layout requires --policy m26")
     if args.classify and not args.layout:
@@ -94,6 +123,10 @@ def main() -> None:
         tick = perf_counter()
         classified = classify_editorial(reconstruction)
         classification_seconds = perf_counter() - tick
+    if packing:
+        tick = perf_counter()
+        generated = build_editorial_batches(classified, source_hash, batch_policy)
+        packing_seconds = perf_counter() - tick
     end_to_end_seconds = perf_counter() - start
     peak = _peak_bytes()
 
@@ -150,6 +183,33 @@ def main() -> None:
         result["digests"]["editorial_roles"] = _digest(
             ((e.id,e.role,e.evidence,e.output_range,e.note_intervals,e.incomplete) for e in classified.elements),
         )
+    if packing:
+        result["phases"]["packing_and_serialization"] = packing_seconds
+        result["minimal_batches"] = {"batches": len(generated.batches),
+                                     "characters": sum(b.characters for b in generated.batches),
+                                     "utf8_bytes": sum(len(b.payload) for b in generated.batches)}
+        if args.batch_output:
+            target = args.batch_output
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Publish only after every payload has been written successfully.
+            with TemporaryDirectory(dir=target.parent) as work:
+                complete = Path(work) / "payloads"
+                complete.mkdir()
+                for batch in generated.batches:
+                    (complete / f"batch-{batch.id:04d}.json").write_bytes(batch.payload)
+                if target.exists():
+                    raise FileExistsError(target)
+                complete.rename(target)
+        if args.batch_manifest:
+            from pdf_annotator.domain.structured_text import canonical_json
+            manifest = canonical_json(generated.manifest())
+            stream = args.batch_manifest.open("x", encoding="utf-8", newline="")
+            try:
+                with stream:
+                    stream.write(manifest)
+            except OSError:
+                args.batch_manifest.unlink()
+                raise
     print(json.dumps(result))
 
 

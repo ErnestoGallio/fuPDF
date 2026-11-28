@@ -1397,6 +1397,25 @@ prose reported separately. Include known layout issues and reserved controls.
 time on the four required PDFs. Use targeted regressions and diff checks,
 preserving the default M24/M25 and M26.2b output contracts.
 
+## M26.4 — Minimal editorial JSON and batches
+
+**AT-BATCH-01 — Payload and policy.** Check exact compact UTF-8 schema, optional
+fields, physical page order and mixed-role slices. Keep unknown content and
+normalized uncertain residuals. Verify excluded text in the local views.
+
+**AT-BATCH-02 — Note relevance and limits.** Check verified references, repeated
+and unlinked notes, partial ownership, heading adjacency, exceptional note/body
+splits, Unicode clusters and the exact serialized byte ceiling.
+
+**AT-BATCH-03 — Provenance.** Replay body and note spans through the existing
+ledger. Verify fragments, repeated text, multipage content, synthetic joins,
+prior hyphenation decisions, unchanged source data and deterministic IDs.
+
+**AT-BATCH-04 — Corpus and cost.** Compare selective and full extraction on the
+seven sealed sources. Verify the essays 58/59 notes, 4a recovered notes and
+validated multipage notes. Measure payload sizes, metadata, exclusions, note
+duplication and packing time. Run the relevant regressions and whitespace check.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

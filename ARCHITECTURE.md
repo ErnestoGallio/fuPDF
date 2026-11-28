@@ -764,8 +764,35 @@ paragraph can have different roles while the paragraph and its ledger remain
 identical. Composed note views include only owned intervals and preserve an
 incomplete flag. Unknown roles and floating-order uncertainty remain visible.
 
-M26.4–M26.6 cover minimal JSON/batching, rigorous localization and
-application integration respectively.
+### M26.4 minimal editorial batches
+
+`domain.editorial_batches` consumes those views and applies the inclusion
+policy at their precise ranges. An accessory view overlapping uncertain native
+residual stays eligible. It serializes compact JSON with the existing
+canonical encoder. The default character target follows M24 and includes
+each colocated note once per batch. Exact UTF-8 JSON costs enforce the
+independent byte limit, including punctuation, escaped text and metadata.
+The greedy packer keeps a heading with the following block when both fit.
+It splits oversized views at sentence, word or grapheme boundaries in that
+order of preference. Usable marker spans remain indivisible. Stable short
+IDs identify original views and distinct fragments under the same policy.
+
+Usable M26.2a links determine `refs`. Referenced notes can repeat with the
+same ID. An unlinked note goes to the fitting batch with most pages in
+common, then shortest native text distance and earliest batch. Dedicated
+batches carry notes without a fitting body batch and continuation fragments
+of oversized notes. In an over-budget association the valid `refs` entry
+still identifies the first note fragment, even if it has to be sent in
+another batch. A hard byte limit smaller than an indivisible span and its
+metadata rejects the export.
+
+Body spans refer directly to existing paragraph ledger units. Note
+readings extend a local ledger branch using the original native roots and
+copy operations over owned intervals. Join spaces have synthetic boundary
+context. The original ledger and reconstruction stay intact. The separate
+manifest holds session and extraction identity, batch membership and hashes,
+and item-to-ledger ranges. M26.5 owns correction localization and M26.6
+owns application integration.
 
 ### 5.1 Intra-document priority classes
 

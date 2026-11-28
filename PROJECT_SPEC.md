@@ -363,14 +363,22 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   order, note and uncertainty facts, and ledger. Keep recurring material
   correctable. Payload selection remains a later milestone.
 - **M26.4 — Minimal JSON and batches.** Define the bounded text-only batch
-  payload, preserving the necessary separation of body and notes.
+  payload over the M26.3 views. Each compact UTF-8 JSON batch contains
+  `blocks` (`id`, `type`, one-based physical `pages`, `text`, optional `refs`)
+  and optional `notes` (`id`, `pages`, `text`, optional `partial: true`). Include
+  uncertain content and omit only running headers and folios without uncertain
+  residual, plus empty text, by default. An offline policy can include the
+  accessory roles. Retain session, extraction and batch identity and ledger
+  bindings locally. Count both body
+  and notes toward the 12,000-character default target and enforce a separate
+  configurable serialized byte ceiling. Keep this path offline.
 - **M26.5 — Rigorous correction localization.** Require exact source binding
   and confirmed native ranges or boundaries for usable corrections.
 - **M26.6 — Application integration.** Integrate the validated textual route
   as an explicitly started review with its own authorization and manual gates.
 
-M26.1–M26.3 are explicit offline routes. The historical M24, M25 and M26.2a
-reconstruction remains available. M26.4 and later phases require separate
+M26.1–M26.4 are explicit offline routes. The historical M24, M25 and M26.2a
+reconstruction remains available. M26.5 and later phases require separate
 authorization.
 
 ### 3.1 PyMuPDF concurrency rule
