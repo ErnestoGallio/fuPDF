@@ -1603,6 +1603,29 @@ scroll without reverse navigation, stable repeated clicks, manual toggling
 and delayed expansion after reopening a hidden dock. Check page/tab
 changes, deletion, undo/redo and deselection.
 
+## M29.1 — Feature freeze regressions
+
+Run the complete automated suite with
+`& .\.venv\Scripts\python.exe -m tests.run_suite` in PowerShell. The GUI and
+worker-facing tests run in an engine-free pytest process. Tests that import
+PyMuPDF into pytest run in another process. The union of collected node IDs
+must match ordinary pytest discovery with no omissions or duplicates. Keep
+the historical custom Callout appearance spike skipped.
+
+**Full suite — PASS.** The user ran `tests.run_suite` after the isolation
+fix and confirmed that every test passed except the expected historical
+Callout spike skip.
+
+The isolation guard reports the first PDF engine import stack and stops
+the contaminated group after the current item's teardown. Check collection,
+fixture setup and teardown, and indirect imports during a test. Verify that
+the next item never runs and that a PDF import in a child process is allowed.
+
+Repeat AT-TEXT-07 on the school proof and verify the M24 export's native
+token sequence and protected expressive spacing on the novel
+(AT-TEXT-07/08). Exercise the approved textual review notice and native save
+flow with a simulated response (AT-UI-POLISH-01 and AT-TEXTPROD-01/02).
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

@@ -969,3 +969,16 @@ Synchronize logical selection in both directions. A PDF click expands and
 reveals its card in the visible sidebar. Target AT-UI-POLISH-04 and
 AT-SIDE-05 at 100% and 150% Qt scaling. Deliver `M28_2_REPORT.md` and leave
 M28.2 uncommitted.
+
+M28.2 was consolidated locally as `1204e64` after the user confirmed the
+manual Windows checks for resize handles and annotation card synchronization.
+
+### M29.1 — Feature freeze regression pass
+
+Check the reported suite failures in PDF process isolation, M24
+dehyphenation and M28.1 review copy. Preserve AT-TEXT-07/08 and exercise
+AT-TEXTPROD-01/02 with simulated responses. Run the engine-free and direct
+PDF engine tests in separate pytest processes and verify their combined
+collection against ordinary discovery. The user ran the complete suite
+with `tests.run_suite` after the isolation fix and confirmed PASS with only
+the expected historical Callout spike skip. See `M29_1_REPORT.md`.

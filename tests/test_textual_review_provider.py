@@ -85,7 +85,12 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     dialog = show_dialog(window)
     dialog.profile.setCurrentIndex(dialog.profile.findData(TEXTUAL_PROMPT_PROFILE))
     dialog.model.setCurrentIndex(dialog.model.findData(SOL_MODEL))
-    assert "testo estratto in formato JSON" in dialog.notice.text()
+    notice = dialog.notice.text()
+    assert "analizza il testo e le note" in notice
+    assert "A OpenAI viene inviato solo il testo da analizzare" in notice
+    assert "Il PDF resta sul computer" in notice
+    assert "eventuali brani adiacenti e note pertinenti da altre pagine" in notice
+    assert "Le annotazioni sono applicate soltanto alle pagine selezionate" in notice
     wait_until(lambda: dialog.notice.height() >= dialog.notice.heightForWidth(dialog.notice.width()))
     assert dialog.notice.geometry().top() > dialog.configuration.geometry().bottom()
     context = {"opera": "Edizione è", "indicazioni_aggiuntive": "Mantieni Ω\nContesto editoriale."}

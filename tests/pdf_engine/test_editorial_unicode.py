@@ -12,7 +12,7 @@ from pdf_annotator.worker.textual_review import prepare_textual_document
 from pdf_annotator.worker.unicode_font import FontEvidence
 from pdf_annotator.worker.unicode_pdf import UnsupportedUnicodeEvidence, bounded_stream, unicode_map
 from pdf_annotator.worker.unicode_resolver import MAX_GLYPH_CACHE, UnicodeResolver
-from .m27_unicode_fixture import font_bytes, make_pdf
+from tests.m27_unicode_fixture import font_bytes, make_pdf
 
 
 def test_unicode_lookup_requires_script_context_and_complete_inverse():

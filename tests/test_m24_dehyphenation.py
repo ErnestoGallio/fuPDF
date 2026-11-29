@@ -9,6 +9,12 @@ import sys
 import pytest
 
 from pdf_annotator.domain.structured_text import normalize_page_text
+from pdf_annotator.services.structured_text_export import export_document
+from pdf_annotator.util.paths import identify_file
+from pdf_annotator.worker.client import RasterBudget, WorkerClient
+from pdf_annotator.worker.document_service import DocumentSource
+from pdf_annotator.worker.protocol import Operation
+from .conftest import request, wait_until
 from .test_structured_text import native, legacy_flattened
 
 
@@ -50,11 +56,10 @@ def test_school_all_pages_code_and_localization():
     assert 'riguardano' in normalize_page_text(originals[4])
     assert 'chiamante' in normalize_page_text(originals[4])
     code = r"""
-import sys,re,pymupdf
+import sys,pymupdf
 from pdf_annotator.worker.review_localization_text import base_textpage,EXTRACTION_FLAGS
 from pdf_annotator.worker.review_localization import localize_document
-from pdf_annotator.domain.structured_text import normalize_page_text
-from pdf_annotator.domain.structured_text import _LINE_HYPHEN
+from pdf_annotator.domain.structured_text import alphabetic_hyphenation
 count=0
 joins=0
 code_font_joins=[]
@@ -63,21 +68,23 @@ with pymupdf.open(sys.argv[1]) as doc:
         raw=base_textpage(page,EXTRACTION_FLAGS).extractDICT()
         for block in raw['blocks']:
             if block['type'] != 0: continue
-            parts=[]
-            fonts=[]
+            lines=[]
             for line in block['lines']:
+                parts=[]
+                fonts=[]
                 for span in line['spans']:
                     parts.append(span['text'])
                     fonts.extend([span['font']] * len(span['text']))
                     count += 'LucidaSansTypewriter' in span['font']
-                parts.append('\n')
-                fonts.append('')
-            text=''.join(parts)
-            for match in _LINE_HYPHEN.finditer(text):
-                if not (match[1].isalpha() and match[2].isalpha()): continue
+                lines.append((''.join(parts), fonts))
+            for (left, left_fonts), (right, right_fonts) in zip(lines, lines[1:]):
+                trimmed_left, trimmed_right = left.rstrip(' \t'), right.lstrip(' \t')
+                if not alphabetic_hyphenation(trimmed_left, trimmed_right):
+                    continue
                 joins += 1
-                if any('LucidaSansTypewriter' in fonts[pos] for pos in (match.start(),match.end())):
-                    code_font_joins.append((page.number+1,text[match.start()-2:match.end()+5]))
+                endpoints = left_fonts[len(trimmed_left) - 2], right_fonts[len(right) - len(trimmed_right)]
+                if any('LucidaSansTypewriter' in font for font in endpoints):
+                    code_font_joins.append((page.number + 1, trimmed_left[-4:] + '\n' + trimmed_right[:5]))
     for index,word,original in [(3,'analizzare','ana-\nlizzare'),(4,'riguardano','riguar-\ndano'),(4,'chiamante','chia-\nmante')]:
         result,=localize_document(doc,[dict(operation='delete',page_index=index,original_text=word,context_before=None,context_after=None,insert_anchor=None)],base_only=True)
         assert result.applicable and result.candidate_count == 1 and len(result.quads) == 2
@@ -92,14 +99,46 @@ print('CODE_SPANS_CHECKED',count,'PROSE_IDENTIFIER_JOIN',code_font_joins,'LOCALI
     print(result.stdout.strip())
 
 
-def test_novel_json_before_after_identical():
-    path=Path(r"C:\Users\matte\Desktop\MATTEO\Documenti definitivi\Due Ragni in un Boccale.pdf")
+def test_novel_json_preserves_words_order_and_expressive_spacing(tmp_path, app):
+    path = Path(r"C:\Users\matte\Desktop\MATTEO\Documenti definitivi\Due Ragni in un Boccale.pdf")
     if not path.exists():
         pytest.skip("Owner's novel unavailable")
-    originals=native(path)
-    assert len(originals)==44
-    before={'pages':[{'page':i+1,'text':legacy_flattened(t)} for i,t in enumerate(originals)]}
-    after={'pages':[{'page':i+1,'text':normalize_page_text(t)} for i,t in enumerate(originals)]}
-    assert json.dumps(before,ensure_ascii=False) == json.dumps(after,ensure_ascii=False)
-    assert all(before['pages'][i] == after['pages'][i] for i in range(20,24))
-    assert 'queste astrazioni e di come in loro abbiamo riposto speranze deformi di onnicomprensività' in ' '.join(after['pages'][24]['text'].split())
+    originals = native(path)
+    assert len(originals) == 44
+    client = WorkerClient("m24-novel", DocumentSource(identify_file(str(path))), RasterBudget())
+    try:
+        assert request(client, Operation.OPEN_DOCUMENT).success
+        output = tmp_path / "novel.json"
+        export_document(client, 0, 44, str(output), protected_paths=(str(path),))
+        pages = json.loads(output.read_text(encoding="utf-8"))["pages"]
+    finally:
+        client.close_async()
+        wait_until(client.stopped.is_set)
+
+    assert [page["page"] for page in pages] == list(range(1, 45))
+    collapsed = 0
+    paragraph_pages = []
+    for page, raw in zip(pages, originals, strict=True):
+        assert set(page) == {"page", "text"}
+        text = page["text"]
+        assert text.split() == raw.split(), f"Native token sequence changed on page {page['page']}"
+        raw_gaps = re.split(r"\S+", raw)
+        output_gaps = re.split(r"\S+", text)
+        for source, exported in zip(raw_gaps, output_gaps, strict=True):
+            if exported == legacy_flattened(f"a{source}b")[1:-1]:
+                continue
+            if exported == "\n":
+                assert "\n" in source
+                paragraph_pages.append(page["page"])
+            else:
+                assert (source, exported) == (" \n", " ")
+                collapsed += 1
+    assert collapsed == 1311
+    assert len(paragraph_pages) == 20 and paragraph_pages.count(21) == 1
+    expressive = originals[20].index("\nm \n") + 1
+    assert pages[20]["text"].endswith("\n" + legacy_flattened(originals[20][expressive:]))
+    for index in range(21, 24):
+        assert pages[index]["text"] == legacy_flattened(originals[index])
+    assert "queste astrazioni e di come in loro abbiamo riposto speranze deformi di onnicomprensività" in " ".join(
+        pages[24]["text"].split()
+    )
