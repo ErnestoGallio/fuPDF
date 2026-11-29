@@ -1588,6 +1588,21 @@ native drag throughout the same reserved gutter. Check adjacent widgets,
 release inside and outside the gutter, change window width, then hide and
 restore the dock. Repeat at a scaled DPI and verify the preserved dock width.
 
+## M28.2 — Annotation interaction
+
+**AT-UI-POLISH-04 — Resize corners.** At the border, within the outer
+tolerance and just outside it, verify that the cursor and the drag agree.
+Cover the four Text Box and Callout corners at varied zoom, rotation and
+Qt scaling (100% and 150%). Check imported resizable FreeText and preserve
+the opposite corner, anchor, movement, save/reopen and undo/redo.
+
+**AT-SIDE-05 — Bidirectional selection and expansion.** Click app and
+native annotations, including AI corrections with reasons and native
+groups. Check one highlighted and expanded logical row, automatic sidebar
+scroll without reverse navigation, stable repeated clicks, manual toggling
+and delayed expansion after reopening a hidden dock. Check page/tab
+changes, deletion, undo/redo and deselection.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

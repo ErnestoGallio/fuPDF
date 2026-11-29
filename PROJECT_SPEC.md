@@ -684,6 +684,7 @@ Additional rules:
 
 - selected annotation has a subtle selection indication in the UI;
 - annotation geometry changes remain in canonical page coordinates and survive zoom/layout changes;
+- resizable text boxes and callouts share one screen-space corner region for cursor and gesture start, including the portion outside the box. The canonical corner is preserved through page transforms and the cursor follows the visible diagonal;
 - moving app-created Ink is a pure translation of its complete path on its original page: it preserves path topology, color, width, opacity, app identity and PDF `/NM`; dragging beyond a page edge clamps the whole path at that edge without distortion or cross-page movement;
 - editing controls must not steal global Delete/Undo shortcuts while a text editor has focus: text-local editing takes precedence.
 - deleting a correction removes the whole logical comment, not the original PDF text; creation/deletion of a correction is one semantic operation even if its validated encoding needs several associated PDF objects;
@@ -857,6 +858,13 @@ Clicking an entry:
 - briefly indicates the target visually.
 
 Navigation must work in all three page layouts and all zoom levels.
+
+Selecting an annotation directly on a PDF page selects its logical row
+and expands the card to show its complete content and linked reasons.
+Scroll the sidebar to reveal the card when necessary. A second PDF click
+keeps the card expanded. Manual expansion and collapse remain available.
+When the sidebar is closed, keep it closed and synchronize the selection
+and pending expansion when it is shown and the row is available.
 
 ### SIDE-05 — Live updates
 

@@ -255,6 +255,13 @@ def test_sidebar_and_viewer_share_external_selection(tmp_path, app):
         assert session.worker.submitted_counts[Operation.ANNOTATION_COMMAND] == commands + 1
         assert session.dirty and session.selected_annotation_id is None
         assert not window.annotation_sidebar.detail.isVisible()
+        assert not window.annotation_sidebar.list.selectedItems()
+        window.manager.undo_active()
+        wait_until(lambda: logical_id in session.annotation_inventory)
+        assert not window.annotation_sidebar.list.selectedItems()
+        window.manager.redo_active()
+        wait_until(lambda: logical_id not in session.annotation_inventory)
+        assert not window.annotation_sidebar.list.selectedItems()
     finally:
         window.manager.request_shutdown(discard_changes=True)
         window.close()

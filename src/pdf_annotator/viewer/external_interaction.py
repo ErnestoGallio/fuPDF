@@ -105,10 +105,12 @@ class ExternalInteraction:
                 gesture.anchor = current
                 gesture.command = self.command(summary, ExternalEditKind.ANCHOR, anchor=current)
             else:
-                gesture.box = PdfRect(min(box.x1-12, current.x) if "l" in gesture.action else box.x0,
-                    min(box.y1-12, current.y) if "t" in gesture.action else box.y0,
-                    max(box.x0+12, current.x) if "r" in gesture.action else box.x1,
-                    max(box.y0+12, current.y) if "b" in gesture.action else box.y1)
+                geometry = self.view.session.pages[summary.page_index]
+                gesture.box = PdfRect(
+                    min(box.x1 - 12, max(0, box.x0 + dx)) if "l" in gesture.action else box.x0,
+                    min(box.y1 - 12, max(0, box.y0 + dy)) if "t" in gesture.action else box.y0,
+                    max(box.x0 + 12, min(geometry.width_pt, box.x1 + dx)) if "r" in gesture.action else box.x1,
+                    max(box.y0 + 12, min(geometry.height_pt, box.y1 + dy)) if "b" in gesture.action else box.y1)
                 gesture.command = self.command(summary, ExternalEditKind.RESIZE, rect=gesture.box)
         except ValueError:
             gesture.command = None
@@ -191,20 +193,15 @@ class ExternalInteraction:
         if self.transition is not None and self.transition.summary.logical_id in affected:
             self.transition = None
 
-    def hover_cursor(self, point: QPointF) -> Qt.CursorShape | None:
-        summary = self.view.session.annotation_inventory.get(self.view.selected_inventory_id)
-        if summary is None or not self.view._display_rect(summary.page_index,
-                summary.geometry.bbox).adjusted(-8, -8, 8, 8).contains(point):
-            return None
-        if (summary.kind == "line" and len(summary.geometry.line) == 2
-                and not self.view._hit_test_native_line(summary, point)):
+    def hover_cursor(self, summary: AnnotationSummary, point: QPointF) -> Qt.CursorShape | None:
+        if self.pending is not None:
             return None
         action = self.action_at(summary, point)
-        if action is None:
-            return None
-        return (Qt.CursorShape.SizeFDiagCursor if action in ("tl", "br") else
-                Qt.CursorShape.SizeBDiagCursor if action in ("tr", "bl") else
-                Qt.CursorShape.SizeAllCursor)
+        if action in ("tl", "tr", "bl", "br"):
+            return self.view._resize_cursor_for_corner(summary.page_index, action)
+        if action is not None and summary.logical_id == self.view.selected_inventory_id:
+            return Qt.CursorShape.SizeAllCursor
+        return None
 
     def paint(self, painter: QPainter, mapper: CoordinateMapper,
               summary: AnnotationSummary, selected: bool) -> None:

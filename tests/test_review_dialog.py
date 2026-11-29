@@ -385,6 +385,8 @@ def test_ai_note_is_painted_and_readable_at_page_edge_before_and_after_save(
     assert note.provenance == "app" and note.author == "Revisione IA"
     assert note.native_name == note.logical_id
     assert session.dirty and session.saved_revision == 0
+    sidebar = window.annotation_sidebar
+    sidebar.show()
 
     def check_icon(current_view, summary):
         current_view.select_inventory_annotation(summary.logical_id, reveal=True)
@@ -401,10 +403,16 @@ def test_ai_note_is_painted_and_readable_at_page_edge_before_and_after_save(
         painter.end()
         assert layer.pixelColor(point.toPoint()).alpha() > 0
         assert current_view._hit_test_inventory(point, page_index) == summary.logical_id
+        assert current_view.viewport().rect().contains(point.toPoint())
         QTest.mouseClick(current_view.viewport(), Qt.MouseButton.LeftButton, pos=point.toPoint())
         reader = current_view.sticky_note_reader
+        assert reader.isVisible() and reader.logical_id == summary.logical_id
         wait_until(lambda: reader.isVisible() and reader.text.toPlainText() == text)
         assert reader.text.isReadOnly() and reader.author.text() == "Revisione IA"
+        item = sidebar.list.currentItem()
+        assert item.data(Qt.ItemDataRole.UserRole) == summary.logical_id
+        assert sidebar.list.itemWidget(item) is not None
+        wait_until(lambda: sidebar.detail.isVisible() and sidebar.detail.toPlainText() == text)
         reader.dismiss()
 
     check_icon(view, note)

@@ -117,20 +117,32 @@ class StickyNoteReader(QFrame):
         self.author.setText(summary.author or "")
         self.author.setVisible(bool(summary.author))
         self.text.setPlainText("Caricamento contenuto…")
-        viewport = self.view.viewport()
-        icon = note_icon_rect(self.view.coordinate_mapper(summary.page_index), summary.geometry.bbox)
-        width, height = min(360, max(1, viewport.width() - 16)), min(280, max(1, viewport.height() - 16))
-        x = icon.right() + 8
-        if x + width > viewport.width() - 8:
-            x = icon.left() - width - 8
-        self.setGeometry(round(max(0, min(x, viewport.width() - width))),
-                         round(max(0, min(icon.top(), viewport.height() - height))), width, height)
+        self._position(summary)
         self.show()
         self.raise_()
         QApplication.instance().installEventFilter(self)
         # Copy/navigation stay local to this read-only editor, including Delete.
         self.text.setFocus(Qt.FocusReason.OtherFocusReason)
         self.tick()
+
+    def reposition(self) -> None:
+        if self.logical_id is None:
+            return
+        summary = self.view.session.annotation_inventory.get(self.logical_id)
+        if summary is None or not self._position(summary):
+            self.dismiss()
+
+    def _position(self, summary: AnnotationSummary) -> bool:
+        viewport = self.view.viewport()
+        icon = note_icon_rect(self.view.coordinate_mapper(summary.page_index), summary.geometry.bbox)
+        visible = QRectF(viewport.rect()).intersects(icon)
+        width, height = min(360, max(1, viewport.width() - 16)), min(280, max(1, viewport.height() - 16))
+        x = icon.right() + 8
+        if x + width > viewport.width() - 8:
+            x = icon.left() - width - 8
+        self.setGeometry(round(max(0, min(x, viewport.width() - width))),
+                         round(max(0, min(icon.top(), viewport.height() - height))), width, height)
+        return visible
 
     def dismiss(self) -> None:
         focused = self.isAncestorOf(QApplication.focusWidget()) if QApplication.focusWidget() else False

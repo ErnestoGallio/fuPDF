@@ -234,6 +234,7 @@ class AnnotationSidebar(QDockWidget):
         self.setWidget(self.list)
         self._document_id: str | None = None
         self._expanded: QListWidgetItem | None = None
+        self._reveal_expanded = False
         self._updating = False
         self._card_resize = QTimer(self)
         self._card_resize.setSingleShot(True)
@@ -247,8 +248,10 @@ class AnnotationSidebar(QDockWidget):
     def set_session(self, session: DocumentSession | None) -> None:
         same_document = session is not None and self._document_id == session.document_id
         expanded_id = self._expanded.data(Qt.ItemDataRole.UserRole) if same_document and self._expanded else None
+        reveal_expanded = self._reveal_expanded
         scrollbar = self.list.verticalScrollBar()
         scroll = scrollbar.value() if same_document else 0
+        pending_expansion = session is not None and session.pending_annotation_expansion is not None
         self._collapse_card()
         self._document_id = session.document_id if session is not None else None
         self._updating = True
@@ -266,80 +269,108 @@ class AnnotationSidebar(QDockWidget):
             if session.selected_annotation_id is not None:
                 self.select_annotation(session, session.selected_annotation_id)
                 if session.selected_annotation_id == expanded_id and self.list.currentItem() is not None:
-                    self._toggle_card(self.list.currentItem())
+                    self._expand_card(self.list.currentItem())
+                    self._reveal_expanded = reveal_expanded
         self._updating = False
-        if same_document:
+        if same_document and not pending_expansion:
             scrollbar.setValue(scroll)
 
-    def select_annotation(self, session: DocumentSession, logical_id: str) -> None:
-        summary = session.annotation_inventory.get(logical_id)
-        if summary is not None and is_attached_reply(summary, session.annotation_inventory):
-            self.annotation_activated.emit(summary.reply.parent_logical_id)
+    def select_annotation(self, session: DocumentSession, logical_id: str | None) -> None:
+        if self._document_id != session.document_id:
             return
-        for index in range(self.list.count()):
-            item = self.list.item(index)
-            if item.data(Qt.ItemDataRole.UserRole) == logical_id:
-                if self._expanded is not None and self._expanded is not item:
-                    self._collapse_card()
-                updating = self._updating
-                self._updating = True
-                self.list.setCurrentItem(item)
-                if not self.list.visualItemRect(item).intersects(self.list.viewport().rect()):
-                    self.list.scrollToItem(item)
-                self._updating = updating
-                self._render_detail(session, logical_id)
-                return
+        expand = logical_id is not None and session.pending_annotation_expansion == logical_id and self.isVisible()
+        summary = session.annotation_inventory.get(logical_id) if logical_id is not None else None
+        if summary is not None and is_attached_reply(summary, session.annotation_inventory):
+            logical_id = summary.reply.parent_logical_id
+        item = None
+        if logical_id is not None:
+            for index in range(self.list.count()):
+                candidate = self.list.item(index)
+                if candidate.data(Qt.ItemDataRole.UserRole) == logical_id:
+                    item = candidate
+                    break
+        if self._expanded is not item:
+            self._collapse_card()
+        if item is None:
+            self.list.setCurrentRow(-1)
+            self.detail.clear()
+            return
+        updating = self._updating
+        self._updating = True
+        self.list.setCurrentItem(item)
+        self._updating = updating
+        self._render_detail(session, logical_id)
+        if expand:
+            session.pending_annotation_expansion = None
+            self._expand_card(item)
+            self._reveal_expanded = True
+            self.list.doItemsLayout()
+        if self.isVisible():
+            self._reveal_item(item)
+
+    def _reveal_item(self, item: QListWidgetItem) -> None:
+        row = self.list.visualItemRect(item)
+        if not self.list.viewport().rect().contains(row):
+            hint = (QListWidget.ScrollHint.PositionAtTop if row.height() > self.list.viewport().height()
+                    else QListWidget.ScrollHint.EnsureVisible)
+            self.list.scrollToItem(item, hint)
 
     def _toggle_card(self, item: QListWidgetItem) -> None:
         if item is None or item is not self.list.currentItem():
             return
         top = self.list.visualItemRect(item).top()
-        expand = self._expanded is not item
-        self._collapse_card()
-        if expand:
-            card = _ExpandedCard(self.list)
-            card.setObjectName("annotation_card")
-            layout = QVBoxLayout(card)
-            layout.setContentsMargins(_PADDING, 4, _PADDING, _PADDING)
-            layout.setSpacing(4)
-            header = QHBoxLayout()
-            title = QPushButton(item.text(), card)
-            title.setFlat(True)
-            title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-            title.setToolTip("Vai all’annotazione")
-            title.clicked.connect(lambda: self.annotation_activated.emit(item.data(Qt.ItemDataRole.UserRole)))
-            header.addWidget(title, 1)
-            collapse = QToolButton(card)
-            collapse.setAutoRaise(True)
-            collapse.setArrowType(Qt.ArrowType.UpArrow)
-            collapse.setAccessibleName("Comprimi annotazione")
-            collapse.setToolTip("Comprimi annotazione")
-            collapse.clicked.connect(lambda: self._toggle_card(item))
-            header.addWidget(collapse)
-            layout.addLayout(header)
-            if author := item.data(_AUTHOR):
-                label = QLabel(card)
-                label.setObjectName("annotation_author")
-                label.setTextFormat(Qt.TextFormat.PlainText)
-                label.setFont(_author_font(self.list.font()))
-                label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-                label.setText(author)
-                label.setToolTip(f"<qt>{escape(author)}</qt>")
-                layout.addWidget(label)
-            layout.addWidget(self.detail, 1)
-            self._expanded = item
-            self.list.setItemWidget(item, card)
-            self.detail.show()
-            self._resize_card()
-        else:
+        if self._expanded is item:
+            self._collapse_card()
             self.list.setFocus()
+        else:
+            self._expand_card(item)
         self.list.doItemsLayout()
         scroll = self.list.verticalScrollBar()
         scroll.setValue(scroll.value() + self.list.visualItemRect(item).top() - top)
 
+    def _expand_card(self, item: QListWidgetItem) -> None:
+        if self._expanded is item:
+            return
+        self._collapse_card()
+        card = _ExpandedCard(self.list)
+        card.setObjectName("annotation_card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(_PADDING, 4, _PADDING, _PADDING)
+        layout.setSpacing(4)
+        header = QHBoxLayout()
+        title = QPushButton(item.text(), card)
+        title.setFlat(True)
+        title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        title.setToolTip("Vai all’annotazione")
+        title.clicked.connect(lambda: self.annotation_activated.emit(item.data(Qt.ItemDataRole.UserRole)))
+        header.addWidget(title, 1)
+        collapse = QToolButton(card)
+        collapse.setAutoRaise(True)
+        collapse.setArrowType(Qt.ArrowType.UpArrow)
+        collapse.setAccessibleName("Comprimi annotazione")
+        collapse.setToolTip("Comprimi annotazione")
+        collapse.clicked.connect(lambda: self._toggle_card(item))
+        header.addWidget(collapse)
+        layout.addLayout(header)
+        if author := item.data(_AUTHOR):
+            label = QLabel(card)
+            label.setObjectName("annotation_author")
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setFont(_author_font(self.list.font()))
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            label.setText(author)
+            label.setToolTip(f"<qt>{escape(author)}</qt>")
+            layout.addWidget(label)
+        layout.addWidget(self.detail, 1)
+        self._expanded = item
+        self.list.setItemWidget(item, card)
+        self.detail.show()
+        self._resize_card()
+
     def _collapse_card(self) -> None:
         if self._expanded is not None:
             item, self._expanded = self._expanded, None
+            self._reveal_expanded = False
             # The list owns the card. Keep the shared detail editor on removal.
             self.detail.hide()
             self.detail.setParent(self)
@@ -356,7 +387,12 @@ class AnnotationSidebar(QDockWidget):
         chrome += sum(layout.itemAt(index).sizeHint().height() for index in range(header_items))
         size = QSize(0, min(_MAX_CARD_HEIGHT, chrome + ceil(self.detail.document().size().height())))
         if self._expanded.sizeHint() != size:
+            reveal = self._reveal_expanded and self.isVisible() and self.list.viewport().rect().intersects(
+                self.list.visualItemRect(self._expanded))
             self._expanded.setSizeHint(size)
+            if reveal:
+                self.list.doItemsLayout()
+                self._reveal_item(self._expanded)
 
     def _render_detail(self, session: DocumentSession, logical_id: str) -> None:
         summary = session.annotation_inventory.get(logical_id)
@@ -418,9 +454,9 @@ class AnnotationSidebar(QDockWidget):
                for summary in session.annotation_inventory.values()):
             self.set_session(session)
             return
-        selected = self.list.currentItem().data(Qt.ItemDataRole.UserRole) if self.list.currentItem() else None
-        reopen = self._expanded is not None and selected in changed
-        if reopen:
+        expanded_id = self._expanded.data(Qt.ItemDataRole.UserRole) if self._expanded is not None else None
+        reveal_expanded = self._reveal_expanded
+        if expanded_id in changed:
             self._collapse_card()
         self._updating = True
         for index in range(self.list.count() - 1, -1, -1):
@@ -431,12 +467,11 @@ class AnnotationSidebar(QDockWidget):
             if summary is not None and not is_attached_reply(summary, session.annotation_inventory):
                 self._insert_summary(session, summary)
         self._updating = False
-        if isinstance(selected, str) and selected in session.annotation_inventory:
-            self.select_annotation(session, selected)
-            if reopen and self.list.currentItem() is not None:
-                self._toggle_card(self.list.currentItem())
-        elif selected in changed:
-            self.detail.clear()
+        selected = session.selected_annotation_id
+        self.select_annotation(session, selected)
+        if selected is not None and selected == expanded_id and self.list.currentItem() is not None:
+            self._expand_card(self.list.currentItem())
+            self._reveal_expanded = reveal_expanded
 
     def _insert_summary(self, session: DocumentSession, summary) -> None:
         order = (summary.page_index, summary.geometry.bbox.y0,

@@ -291,6 +291,8 @@ class PdfView(QAbstractScrollArea):
     pen_state_changed = Signal()
     text_error = Signal(object)
     inventory_annotation_selected = Signal(str)
+    annotation_selection_cleared = Signal()
+    annotation_page_selected = Signal(str)
     search_changed = Signal()
 
     def __init__(self, session: DocumentSession, budget: ResidentBudget,
@@ -305,6 +307,7 @@ class PdfView(QAbstractScrollArea):
         self.page_layout = layout
         self.nearby_rows = nearby_rows
         self._relayout = False
+        self._adjusting_scroll_ranges = False
         self._layout_anchor: tuple[int, tuple[float, float]] | None = None
         self._direction = 1
         self._last_scroll = perf_counter()
@@ -860,10 +863,15 @@ class PdfView(QAbstractScrollArea):
             super().wheelEvent(event)  # retain the validated continuous scroll behavior
 
     def _update_ranges(self) -> None:
-        self.verticalScrollBar().setPageStep(self.viewport().height())
-        self.verticalScrollBar().setRange(0, max(0, ceil(self.page_layout.height) - self.viewport().height()))
-        self.horizontalScrollBar().setPageStep(self.viewport().width())
-        self.horizontalScrollBar().setRange(0, max(0, ceil(self.page_layout.width) - self.viewport().width()))
+        adjusting = self._adjusting_scroll_ranges
+        self._adjusting_scroll_ranges = True
+        try:
+            self.verticalScrollBar().setPageStep(self.viewport().height())
+            self.verticalScrollBar().setRange(0, max(0, ceil(self.page_layout.height) - self.viewport().height()))
+            self.horizontalScrollBar().setPageStep(self.viewport().width())
+            self.horizontalScrollBar().setRange(0, max(0, ceil(self.page_layout.width) - self.viewport().width()))
+        finally:
+            self._adjusting_scroll_ranges = adjusting
         self._track_viewport()
 
     def _track_viewport(self) -> None:
@@ -1303,6 +1311,7 @@ class PdfView(QAbstractScrollArea):
             event.accept()
             return
         if page_index is None:
+            self._set_selected_inventory(None)
             self._set_selected_ink(None)
             self._set_selected_text_markup(None)
             self._set_selected_text_box(None)
@@ -1310,39 +1319,40 @@ class PdfView(QAbstractScrollArea):
             self.text_layer.clear()
             event.accept()
             return
-        self._set_selected_inventory(None)
-        text_hit = self._hit_test_text_box(point, page_index)
+        text_hit, callout_hit, corner = self._freetext_hit(point, page_index)
         if text_hit is not None:
             model = self.session.annotations.get(text_hit)
             if (model is not None and isinstance(model.target, RectTarget)
                     and isinstance(model.style, FreeTextStyle)):
                 canonical = self._canonical_clamped(page_index, point)
                 self._set_selected_text_box(text_hit)
+                self._set_selected_inventory(None)
+                self._set_selected_callout(None)
                 self._set_selected_ink(None)
                 self._set_selected_text_markup(None)
                 self.text_layer.clear()
-                corner = self._resize_corner(point, page_index, model.target.rect)
                 self._text_box_move = _FreeTextMove(text_hit, model.target, canonical, corner,
                                                     model.target.rect, model.page_index)
+                self.annotation_page_selected.emit(text_hit)
                 event.accept()
                 return
-        callout_hit = self._hit_test_callout(point, page_index)
         if callout_hit is not None:
             model = self.session.annotations.get(callout_hit)
             if (model is not None and isinstance(model.target, CalloutTarget)
                     and isinstance(model.style, FreeTextStyle)):
                 canonical = self._canonical_clamped(page_index, point)
                 self._set_selected_callout(callout_hit)
+                self._set_selected_inventory(None)
                 self._set_selected_text_box(None)
                 self._set_selected_ink(None)
                 self._set_selected_text_markup(None)
                 self.text_layer.clear()
-                corner = self._resize_corner(point, page_index, model.target.text_rect)
                 action = corner or ("anchor" if self._callout_anchor_hit(
                     point, page_index, model.target) else "move")
                 self._callout_move = _CalloutMove(callout_hit, model.target, canonical, action,
                                                    model.target.text_rect, model.target.anchor,
                                                    model.page_index)
+                self.annotation_page_selected.emit(callout_hit)
                 event.accept()
                 return
         hit = self._hit_test_ink(point, page_index)
@@ -1353,15 +1363,19 @@ class PdfView(QAbstractScrollArea):
                 canonical = self.coordinate_mapper(page_index).viewport_to_canonical(
                     (point.x(), point.y()))
                 self._set_selected_ink(hit)
+                self._set_selected_inventory(None)
+                self._set_selected_text_box(None)
+                self._set_selected_callout(None)
                 self._set_selected_text_markup(None)
                 self.text_layer.clear()
                 self._ink_move = _InkMove(hit, model.target, model.style, PdfPoint(*canonical))
+                self.annotation_page_selected.emit(hit)
                 event.accept()
                 return
         # App-created models are the authoritative editable layer.  Their
         # persisted PDF counterparts are also present in the native inventory,
         # so external selection must run only after the M7 editable hit-tests.
-        inventory_hit = self._hit_test_inventory(point, page_index)
+        inventory_hit = self._hit_test_inventory(point, page_index, include_corners=True)
         if inventory_hit is not None:
             summary = self.session.annotation_inventory[inventory_hit]
             if (summary.kind == "sticky_note" and (self.pending_text_boxes or self.pending_editorials
@@ -1380,8 +1394,10 @@ class PdfView(QAbstractScrollArea):
             if summary.kind == "sticky_note":
                 self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
                 self.sticky_note_reader.open_note(summary)
+            self.annotation_page_selected.emit(inventory_hit)
             event.accept()
             return
+        self._set_selected_inventory(None)
         insert_hit = self._hit_test_editorial_insert(point, page_index)
         if insert_hit is not None:
             self._text_markup_click = _TextMarkupClick(
@@ -1643,6 +1659,7 @@ class PdfView(QAbstractScrollArea):
             text = self.editorial_tooltip_text(model) if model is not None else None
             if text is not None:
                 self._show_editorial_tooltip(click.annotation_id, text, event.position())
+            self.annotation_page_selected.emit(click.annotation_id)
             event.accept()
             return
         if event.button() == Qt.MouseButton.LeftButton and self._ink_move is not None:
@@ -1764,7 +1781,8 @@ class PdfView(QAbstractScrollArea):
                         self.session.annotation_inventory[external_id]):
                     event.accept()
                     return
-                annotation_id = self._hit_test_text_box(event.position(), page_index)
+                annotation_id, callout_id, _ = self._freetext_hit(
+                    event.position(), page_index, include_corners=False)
                 model = self.session.annotations.get(annotation_id) if annotation_id else None
                 if (model is not None and isinstance(model.target, RectTarget)
                         and isinstance(model.style, FreeTextStyle)):
@@ -1773,7 +1791,6 @@ class PdfView(QAbstractScrollArea):
                                                 model.text or "", model.rich_text)
                     event.accept()
                     return
-                callout_id = self._hit_test_callout(event.position(), page_index)
                 callout = self.session.annotations.get(callout_id) if callout_id else None
                 if (callout is not None and isinstance(callout.target, CalloutTarget)
                         and isinstance(callout.style, FreeTextStyle)):
@@ -2126,13 +2143,16 @@ class PdfView(QAbstractScrollArea):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self.sticky_note_reader.dismiss()
         if not self._relayout:
             self._layout_anchor = None
         self._update_ranges()
+        self.sticky_note_reader.reposition()
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:
-        self.sticky_note_reader.dismiss()
+        # A dock reflow can clamp the scroll position as the viewport grows.
+        # resizeEvent repositions the reader once the new ranges are in place.
+        if not self._adjusting_scroll_ranges:
+            self.sticky_note_reader.dismiss()
         if self._relayout:
             return
         self._layout_anchor = None
@@ -2795,7 +2815,6 @@ class PdfView(QAbstractScrollArea):
             return
         model = self.session.annotations.get(logical_id) if summary.provenance == "app" else None
         if model is not None and not _uses_inventory_overlay(summary):
-            self.selected_inventory_id = None
             if model.kind == AnnotationKind.INK:
                 self._set_selected_ink(logical_id)
             elif model.kind == AnnotationKind.TEXT_BOX:
@@ -2804,10 +2823,18 @@ class PdfView(QAbstractScrollArea):
                 self._set_selected_callout(logical_id)
             else:
                 self._set_selected_text_markup(logical_id)
-            self.session.selected_annotation_id = logical_id
-            self.inventory_annotation_selected.emit(logical_id)
         else:
             self._set_selected_inventory(logical_id)
+        if self.selected_inventory_id != logical_id:
+            self._set_selected_inventory(None)
+        if self.selected_ink_id != logical_id:
+            self._set_selected_ink(None)
+        if self.selected_text_box_id != logical_id:
+            self._set_selected_text_box(None)
+        if self.selected_callout_id != logical_id:
+            self._set_selected_callout(None)
+        if self.selected_text_markup_id != logical_id:
+            self._set_selected_text_markup(None)
         if reveal:
             target = self._display_rect(summary.page_index, summary.geometry.bbox)
             delta = target.center().y() - self.viewport().height() / 2
@@ -2820,12 +2847,22 @@ class PdfView(QAbstractScrollArea):
     def _set_selected_inventory(self, logical_id: str | None) -> None:
         if logical_id == self.selected_inventory_id:
             return
+        previous = self.selected_inventory_id
         self.selected_inventory_id = logical_id
-        self.session.selected_annotation_id = logical_id
-        if logical_id is not None:
-            self.inventory_annotation_selected.emit(logical_id)
+        self._sync_annotation_selection(previous, logical_id)
         self.selection_changed.emit()
         self.viewport().update()
+
+    def _sync_annotation_selection(self, previous: str | None, logical_id: str | None) -> None:
+        selected = self.session.selected_annotation_id
+        if selected == logical_id or (logical_id is None and selected != previous):
+            return
+        self.session.selected_annotation_id = logical_id
+        self.session.pending_annotation_expansion = None
+        if logical_id is None:
+            self.annotation_selection_cleared.emit()
+        else:
+            self.inventory_annotation_selected.emit(logical_id)
 
     def _update_selected_text_style(self, *, fill: RgbColor | None | object = ...,
                                     border: RgbColor | None = None,
@@ -2868,6 +2905,7 @@ class PdfView(QAbstractScrollArea):
     def _set_selected_text_box(self, annotation_id: str | None) -> None:
         if annotation_id == self.selected_text_box_id:
             return
+        previous = self.selected_text_box_id
         self.selected_text_box_id = annotation_id
         model = self.session.annotations.get(annotation_id) if annotation_id is not None else None
         if model is not None and isinstance(model.style, FreeTextStyle):
@@ -2885,12 +2923,14 @@ class PdfView(QAbstractScrollArea):
             self.session.ui.text_box_font_size = first.font_size
             self.session.ui.text_box_bold = first.bold
             self.session.ui.text_box_italic = first.italic
+        self._sync_annotation_selection(previous, annotation_id)
         self.selection_changed.emit()
         self.viewport().update()
 
     def _set_selected_callout(self, annotation_id: str | None) -> None:
         if annotation_id == self.selected_callout_id:
             return
+        previous = self.selected_callout_id
         self.selected_callout_id = annotation_id
         model = self.session.annotations.get(annotation_id) if annotation_id is not None else None
         if model is not None and isinstance(model.style, FreeTextStyle):
@@ -2908,6 +2948,7 @@ class PdfView(QAbstractScrollArea):
             self.session.ui.text_box_font_size = first.font_size
             self.session.ui.text_box_bold = first.bold
             self.session.ui.text_box_italic = first.italic
+        self._sync_annotation_selection(previous, annotation_id)
         self.selection_changed.emit()
         self.viewport().update()
 
@@ -2940,16 +2981,7 @@ class PdfView(QAbstractScrollArea):
                       max(point[0] for point in points) - min(point[0] for point in points),
                       max(point[1] for point in points) - min(point[1] for point in points))
 
-    def _hit_test_text_box(self, point: QPointF, page_index: int) -> str | None:
-        for model in reversed(tuple(self.session.annotations.values())):
-            if (model.page_index == page_index and model.kind == AnnotationKind.TEXT_BOX
-                    and model.ownership == AnnotationOwnership.CREATED_BY_APP
-                    and isinstance(model.target, RectTarget)
-                    and self._display_rect(page_index, model.target.rect).contains(point)):
-                return model.annotation_id.value
-        return None
-
-    def _hit_test_inventory(self, point: QPointF, page_index: int) -> str | None:
+    def _hit_test_inventory(self, point: QPointF, page_index: int, *, include_corners: bool = False) -> str | None:
         for summary in reversed(tuple(self.session.annotation_inventory.values())):
             if (not _uses_inventory_overlay(summary) or summary.page_index != page_index
                     or not summary.capabilities.selectable
@@ -2962,7 +2994,8 @@ class PdfView(QAbstractScrollArea):
             rect = (note_icon_rect(self.coordinate_mapper(page_index), summary.geometry.bbox)
                     if summary.kind == "sticky_note" else
                     self._display_rect(page_index, summary.geometry.bbox).adjusted(-5, -5, 5, 5))
-            if rect.contains(point):
+            if rect.contains(point) or (include_corners and summary.capabilities.resizable
+                    and self._resize_corner(point, page_index, summary.geometry.text_rect or summary.geometry.bbox)):
                 return summary.logical_id
         return None
 
@@ -3477,15 +3510,30 @@ class PdfView(QAbstractScrollArea):
         x, y = start.x() + ratio * dx, start.y() + ratio * dy
         return (point.x() - x) ** 2 + (point.y() - y) ** 2
 
-    def _hit_test_callout(self, point: QPointF, page_index: int) -> str | None:
-        for model in reversed(tuple(self.session.annotations.values())):
-            if (model.page_index == page_index and model.kind == AnnotationKind.CALLOUT
-                    and model.ownership == AnnotationOwnership.CREATED_BY_APP
-                    and isinstance(model.target, CalloutTarget)
-                    and (self._display_rect(page_index, model.target.text_rect).contains(point)
-                         or self._callout_anchor_hit(point, page_index, model.target))):
-                return model.annotation_id.value
-        return None
+    def _freetext_hit(self, point: QPointF, page_index: int, *, include_corners: bool = True
+                      ) -> tuple[str | None, str | None, str | None]:
+        """Keep Text Box precedence, including when a corner lies outside the box."""
+        for kind in (AnnotationKind.TEXT_BOX, AnnotationKind.CALLOUT):
+            for model in reversed(self.session.annotations.values()):
+                if (model.page_index != page_index or model.kind != kind
+                        or model.ownership != AnnotationOwnership.CREATED_BY_APP
+                        or not isinstance(model.style, FreeTextStyle)):
+                    continue
+                target = model.target
+                if isinstance(target, RectTarget):
+                    rect = target.rect
+                elif isinstance(target, CalloutTarget):
+                    rect = target.text_rect
+                else:
+                    continue
+                corner = self._resize_corner(point, page_index, rect) if include_corners else None
+                if (corner or self._display_rect(page_index, rect).contains(point)
+                        or (isinstance(target, CalloutTarget) and self._callout_anchor_hit(point, page_index, target))):
+                    logical_id = model.annotation_id.value
+                    if kind == AnnotationKind.TEXT_BOX:
+                        return logical_id, None, corner
+                    return None, logical_id, corner
+        return None, None, None
 
     def _callout_anchor_hit(self, point: QPointF, page_index: int, target: CalloutTarget) -> bool:
         anchor = self.coordinate_mapper(page_index).canonical_to_viewport(
@@ -3571,12 +3619,18 @@ class PdfView(QAbstractScrollArea):
         return self._preview_text_box_rect(proxy, current, destination, rich_text, style)
 
     def _resize_corner(self, point: QPointF, page_index: int, rect: PdfRect) -> str | None:
-        display = self._display_rect(page_index, rect)
-        corners = {"tl": display.topLeft(), "tr": display.topRight(),
-                   "bl": display.bottomLeft(), "br": display.bottomRight()}
-        return next((name for name, corner in corners.items()
-                     if (corner.x() - point.x()) ** 2 + (corner.y() - point.y()) ** 2
-                     <= TEXT_BOX_RESIZE_HANDLE_HIT_RADIUS ** 2), None)
+        mapper = self.coordinate_mapper(page_index)
+        corners = (("tl", rect.x0, rect.y0), ("tr", rect.x1, rect.y0),
+                   ("bl", rect.x0, rect.y1), ("br", rect.x1, rect.y1))
+        for name, x, y in corners:
+            vx, vy = mapper.canonical_to_viewport((x, y))
+            if (vx - point.x()) ** 2 + (vy - point.y()) ** 2 <= TEXT_BOX_RESIZE_HANDLE_HIT_RADIUS ** 2:
+                return name
+        return None
+
+    def _resize_cursor_for_corner(self, page_index: int, corner: str) -> Qt.CursorShape:
+        forward = (corner in ("tl", "br")) != bool(self.session.pages[page_index].rotation % 180)
+        return Qt.CursorShape.SizeFDiagCursor if forward else Qt.CursorShape.SizeBDiagCursor
 
     def _preview_text_box_rect(self, move: _FreeTextMove, current: PdfPoint,
                                destination: int, rich_text: RichText,
@@ -3592,14 +3646,15 @@ class PdfView(QAbstractScrollArea):
             y0 = min(geometry.height_pt - height, max(0.0, current.y - (move.start.y - original.y0)))
             return PdfRect(x0, y0, x0 + width, y0 + height)
         x0, y0, x1, y1 = original.x0, original.y0, original.x1, original.y1
+        dx, dy = current.x - move.start.x, current.y - move.start.y
         if "l" in move.resizing_corner:
-            x0 = min(x1 - 12, max(0, current.x))
+            x0 = min(x1 - 12, max(0, x0 + dx))
         else:
-            x1 = max(x0 + 12, min(geometry.width_pt, current.x))
+            x1 = max(x0 + 12, min(geometry.width_pt, x1 + dx))
         if "t" in move.resizing_corner:
-            y0 = min(y1 - 12, max(0, current.y))
+            y0 = min(y1 - 12, max(0, y0 + dy))
         else:
-            y1 = max(y0 + 12, min(geometry.height_pt, current.y))
+            y1 = max(y0 + 12, min(geometry.height_pt, y1 + dy))
         requested = PdfRect(x0, y0, x1, y1)
         return self._clamp_resize_rect(original, requested, rich_text, style)
 
@@ -3611,31 +3666,27 @@ class PdfView(QAbstractScrollArea):
         tool_cursor = self._tool_cursor()
         if not self.viewport().rect().contains(point.toPoint()):
             return tool_cursor
-        if (modifiers & Qt.KeyboardModifier.ControlModifier
-                and self._text_editor is None and self._editorial_editor is None):
+        if self._text_editor is not None or self._editorial_editor is not None:
+            return tool_cursor
+        if modifiers & Qt.KeyboardModifier.ControlModifier:
             return Qt.CursorShape.OpenHandCursor
         if tool_cursor != Qt.CursorShape.ArrowCursor:
             return tool_cursor
         page_index = self._page_at_viewport(point)
         if page_index is None:
             return tool_cursor
-        for model in reversed(tuple(self.session.annotations.values())):
-            if (model.page_index != page_index or model.ownership != AnnotationOwnership.CREATED_BY_APP
-                    or not isinstance(model.target, (RectTarget, CalloutTarget))):
-                continue
-            rect = (model.target.rect if isinstance(model.target, RectTarget)
-                    else model.target.text_rect)
-            corner = self._resize_corner(point, model.page_index, rect)
-            if corner in ("tl", "br"):
-                return Qt.CursorShape.SizeFDiagCursor
-            if corner in ("tr", "bl"):
-                return Qt.CursorShape.SizeBDiagCursor
-        external_cursor = self.external_interaction.hover_cursor(point)
-        if external_cursor is not None:
-            return external_cursor
-        logical_id = self._hit_test_inventory(point, page_index)
-        if logical_id is not None and self.session.annotation_inventory[logical_id].kind == "sticky_note":
-            return Qt.CursorShape.PointingHandCursor
+        text_hit, callout_hit, corner = self._freetext_hit(point, page_index)
+        if corner is not None:
+            return self._resize_cursor_for_corner(page_index, corner)
+        if text_hit is None and callout_hit is None:
+            logical_id = self._hit_test_inventory(point, page_index, include_corners=True)
+            if logical_id is not None:
+                summary = self.session.annotation_inventory[logical_id]
+                if summary.kind == "sticky_note":
+                    return Qt.CursorShape.PointingHandCursor
+                external_cursor = self.external_interaction.hover_cursor(summary, point)
+                if external_cursor is not None and self._hit_test_ink(point, page_index) is None:
+                    return external_cursor
         return tool_cursor
 
     @staticmethod
@@ -3647,14 +3698,18 @@ class PdfView(QAbstractScrollArea):
     def _set_selected_ink(self, annotation_id: str | None) -> None:
         if annotation_id == self.selected_ink_id:
             return
+        previous = self.selected_ink_id
         self.selected_ink_id = annotation_id
+        self._sync_annotation_selection(previous, annotation_id)
         self.selection_changed.emit()
         self.viewport().update()
 
     def _set_selected_text_markup(self, annotation_id: str | None) -> None:
         if annotation_id == self.selected_text_markup_id:
             return
+        previous = self.selected_text_markup_id
         self.selected_text_markup_id = annotation_id
+        self._sync_annotation_selection(previous, annotation_id)
         self.selection_changed.emit()
         self.viewport().update()
 

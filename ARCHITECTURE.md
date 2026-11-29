@@ -1437,6 +1437,19 @@ Worker emits/returns updated annotation lists after:
 
 Sidebar click calls a navigation service using page index + annotation geometry.
 
+The active session carries the selected logical annotation ID and any
+unconsumed expansion requested by a PDF-page click. The sidebar consumes
+that request when the relevant row exists and the dock is visible. Updating
+the list selection programmatically suppresses navigation back to the PDF.
+Rebuilding rows or resolving asynchronous detail preserves the selected
+logical ID and uses the existing reply grouping and detail channel.
+
+FreeText and Callout use the same screen-space corner hit when determining
+the hover cursor and when starting the gesture. Measure the tolerance in
+logical Qt pixels after mapping the canonical corners into the viewport.
+The gesture records the canonical corner and uses pointer displacement
+from the initial grab to resize along that corner's axes.
+
 ---
 
 ## 15. Undo/redo

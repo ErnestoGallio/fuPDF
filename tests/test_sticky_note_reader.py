@@ -107,10 +107,12 @@ def test_note_with_reply_keeps_parent_reader_and_groups_child_in_sidebar(opened_
     parent = note(session, "Nota con risposta")
     child = note(session, "Risposta già inventariata")
     assert child.reply.parent_logical_id == parent.logical_id
+    window.annotation_sidebar.show()
     reader = click_note(view, parent)
     wait_until(lambda: reader.text.toPlainText() == "Nota con risposta")
     wait_until(lambda: "Risposta già inventariata" in window.annotation_sidebar.detail.toPlainText())
     assert window.annotation_sidebar.detail.toPlainText().startswith("Contenuto annotazione\n")
+    assert window.annotation_sidebar.detail.isVisible()
     assert reader.logical_id == parent.logical_id
     ids = [window.annotation_sidebar.list.item(i).data(Qt.ItemDataRole.UserRole)
            for i in range(window.annotation_sidebar.list.count())]

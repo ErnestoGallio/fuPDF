@@ -567,6 +567,7 @@ class DocumentManager(QObject):
                 session.annotation_details.pop(logical_id, None)
                 if session.selected_annotation_id == logical_id:
                     session.selected_annotation_id = None
+                    session.pending_annotation_expansion = None
                 self.inventory_changed.emit(result.document_id)
             if result.refresh_inventory:
                 # Explicit safety fallback for adapters unable to describe a
@@ -621,6 +622,7 @@ class DocumentManager(QObject):
                 session.annotation_details.pop(summary.logical_id, None)
         if session.selected_annotation_id in removed:
             session.selected_annotation_id = None
+            session.pending_annotation_expansion = None
 
     @staticmethod
     def _app_annotation_summary(model: AnnotationModel) -> AnnotationSummary:
@@ -639,10 +641,16 @@ class DocumentManager(QObject):
                                                    max(target.boundary_top.y, target.anchor.y) + .1))
         elif isinstance(target, InkTarget):
             points = tuple(point for path in target.paths for point in path)
-            geometry = AnnotationGeometry(PdfRect(min(point.x for point in points),
-                                                   min(point.y for point in points),
-                                                   max(point.x for point in points),
-                                                   max(point.y for point in points)), paths=target.paths)
+            x0, x1 = min(point.x for point in points), max(point.x for point in points)
+            y0, y1 = min(point.y for point in points), max(point.y for point in points)
+            # A perfectly horizontal or vertical stroke still occupies a
+            # positive area in the inventory without changing its PDF path.
+            half_width = getattr(model.style, "width", 1.0) / 2
+            if x0 == x1:
+                x0, x1 = x0 - half_width, x1 + half_width
+            if y0 == y1:
+                y0, y1 = y0 - half_width, y1 + half_width
+            geometry = AnnotationGeometry(PdfRect(x0, y0, x1, y1), paths=target.paths)
         elif isinstance(target, CalloutTarget):
             geometry = AnnotationGeometry(target.text_rect, callout_line=(target.anchor, target.knee))
         elif isinstance(target, RectTarget):

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -328,3 +328,28 @@ def test_attached_selection_resolves_to_parent_and_never_opens_note_reader(opene
     view.sticky_note_reader.open_note(child)
     assert not view.sticky_note_reader.isVisible()
     assert LONG_REASON in read_group(window, session, parent).toPlainText()
+
+
+@pytest.mark.parametrize("kind", ["replace_text", "delete_text", "insert_text"])
+def test_pdf_click_expands_original_native_correction_and_its_replies(opened, kind):
+    window, session, view, _path = opened
+    sidebar = window.annotation_sidebar
+    correction = root(session, kind)
+    sidebar.show()
+    view.select_inventory_annotation(correction.logical_id, reveal=True)
+    if kind == "insert_text":
+        start, end = correction.geometry.caret
+    else:
+        quad = correction.geometry.quads[0]
+        start, end = quad.upper_left, quad.lower_right
+    point = QPointF(*view.coordinate_mapper(correction.page_index).canonical_to_viewport(
+        ((start.x + end.x) / 2, (start.y + end.y) / 2))).toPoint()
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    item = sidebar.list.currentItem()
+    assert item.data(Qt.ItemDataRole.UserRole) == correction.logical_id
+    assert sidebar.list.itemWidget(item) is not None and sidebar.detail.isVisible()
+    wait_until(lambda: all(value in session.annotation_details for value in correction.reply_ids))
+    for reply_id in correction.reply_ids:
+        assert session.annotation_details[reply_id].contents in sidebar.detail.toPlainText()
+    assert "Motivazioni / risposte" in sidebar.detail.toPlainText()
+    assert view._editorial_editor is None and session.document_revision == 0

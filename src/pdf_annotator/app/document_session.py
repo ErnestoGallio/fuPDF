@@ -99,6 +99,7 @@ class DocumentSession:
     annotation_detail_errors: set[str] = field(default_factory=set)
     inventory_changed_during_request: set[str] = field(default_factory=set)
     selected_annotation_id: str | None = None
+    pending_annotation_expansion: str | None = None
     external_delete_ids: dict[str, str] = field(default_factory=dict)
     error: ErrorInfo | None = None
     expected_request_id: int | None = None

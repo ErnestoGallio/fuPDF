@@ -960,3 +960,12 @@ separator with its drag area. Target AT-UI-POLISH-01–03 with focused Qt
 tests and record native manual checks separately in `M28_1_REPORT.md`.
 Leave M28.1 uncommitted. Bidirectional annotation/sidebar synchronization
 requires a separate M28.2 task.
+
+### M28.2 — Annotation handles and bidirectional sidebar selection
+
+Consolidate M28.1 locally. Align FreeText and Callout resize hit testing
+with the cursor and keep the canonical corner through page transforms.
+Synchronize logical selection in both directions. A PDF click expands and
+reveals its card in the visible sidebar. Target AT-UI-POLISH-04 and
+AT-SIDE-05 at 100% and 150% Qt scaling. Deliver `M28_2_REPORT.md` and leave
+M28.2 uncommitted.

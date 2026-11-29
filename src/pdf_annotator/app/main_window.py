@@ -191,6 +191,7 @@ class MainWindow(QMainWindow):
         self.view_menu.addAction(self.annotation_sidebar.toggleViewAction())
         self.annotation_sidebar.annotation_activated.connect(self._sidebar_annotation_activated)
         self.annotation_sidebar.detail_requested.connect(self._sidebar_detail_requested)
+        self.annotation_sidebar.visibilityChanged.connect(self._sidebar_visibility_changed)
         self.find_bar = QToolBar("Trova", self)
         self.find_bar.setMovable(False)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.find_bar)
@@ -1252,6 +1253,10 @@ class MainWindow(QMainWindow):
             widget.search_changed.connect(self._update_search_bar)
             widget.inventory_annotation_selected.connect(
                 lambda logical_id, key=document_id: self._viewer_annotation_selected(key, logical_id))
+            widget.annotation_selection_cleared.connect(
+                lambda key=document_id: self._viewer_annotation_selected(key, None))
+            widget.annotation_page_selected.connect(
+                lambda logical_id, key=document_id: self._viewer_annotation_selected(key, logical_id, expand=True))
             widget.sticky_note_reader.detail_requested.connect(
                 lambda logical_id, key=document_id: self.manager.request_annotation_detail(key, logical_id))
             widget.text_error.connect(lambda error, key=document_id:
@@ -1319,12 +1324,21 @@ class MainWindow(QMainWindow):
         if view is not None:
             view.select_inventory_annotation(logical_id, reveal=True)
 
-    def _viewer_annotation_selected(self, document_id: str, logical_id: str) -> None:
+    def _viewer_annotation_selected(self, document_id: str, logical_id: str | None, *,
+                                    expand: bool = False) -> None:
         if document_id != self.manager.active_id:
             return
         session = self.manager.sessions.get(document_id)
         if session is not None:
+            if expand:
+                session.pending_annotation_expansion = logical_id
             self.annotation_sidebar.select_annotation(session, logical_id)
+
+    def _sidebar_visibility_changed(self, visible: bool) -> None:
+        document_id = self.manager.active_id
+        session = self.manager.sessions.get(document_id)
+        if visible and session is not None:
+            self._viewer_annotation_selected(document_id, session.selected_annotation_id)
 
     def _sidebar_detail_requested(self, logical_id: str) -> None:
         if self.manager.active_id is not None:
