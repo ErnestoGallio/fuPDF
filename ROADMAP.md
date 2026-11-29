@@ -1000,7 +1000,8 @@ deferred.
 
 ### M30.2 — Publish v0.19.0
 
-Preserve the tested Windows binary and verify its build inputs against main.
-Publish the binary, exact tagged source and checksums, then update the
-stable Windows installation with a recoverable backup. Record the outcome
-in `M30_2_REPORT.md`.
+M30 is complete. The v0.19.0 stable release uses the exact Windows binary
+tested in M30.1. The source ZIP matches the tagged commit. The local
+stable installation was updated and the previous version was retained as
+a recoverable backup. See `M30_2_REPORT.md` for the published assets,
+verification results and deferred checks.
