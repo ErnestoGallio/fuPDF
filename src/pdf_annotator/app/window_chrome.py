@@ -48,6 +48,19 @@ class WindowChrome(QObject):
         tabs.installEventFilter(self)
         self.tab_bar.installEventFilter(self)
         self.controls.installEventFilter(self)
+        left, right, top, bottom = (Qt.Edge.LeftEdge, Qt.Edge.RightEdge,
+                                    Qt.Edge.TopEdge, Qt.Edge.BottomEdge)
+        self._resize_handles = {}
+        for edges, cursor in (
+            (left, Qt.CursorShape.SizeHorCursor), (right, Qt.CursorShape.SizeHorCursor),
+            (top, Qt.CursorShape.SizeVerCursor), (bottom, Qt.CursorShape.SizeVerCursor),
+            (left | top, Qt.CursorShape.SizeFDiagCursor), (right | bottom, Qt.CursorShape.SizeFDiagCursor),
+            (right | top, Qt.CursorShape.SizeBDiagCursor), (left | bottom, Qt.CursorShape.SizeBDiagCursor),
+        ):
+            handle = QWidget(window)
+            handle.setCursor(cursor)
+            handle.installEventFilter(self)
+            self._resize_handles[edges] = handle
         window.installEventFilter(self)
         self._sync_window_state()
 
@@ -65,13 +78,31 @@ class WindowChrome(QObject):
 
     def _sync_window_state(self) -> None:
         maximized = self.window.isMaximized()
-        self.window.unsetCursor()
         self.maximize_button.setIcon(icon("restore" if maximized else "maximize"))
         name = "Ripristina" if maximized else "Ingrandisci"
         self.maximize_button.setToolTip(name)
         self.maximize_button.setAccessibleName(name)
         border = 0 if maximized or self.window.isFullScreen() else self.RESIZE_BORDER
         self.window.setContentsMargins(border, border, border, border)
+        self._layout_resize_handles()
+
+    def _layout_resize_handles(self) -> None:
+        # A cursor on the window itself would be inherited by its content.
+        content = self.window.contentsRect()
+        width, height = self.window.width(), self.window.height()
+        for edges, handle in self._resize_handles.items():
+            x, w = content.x(), content.width()
+            y, h = content.y(), content.height()
+            if edges & Qt.Edge.LeftEdge:
+                x, w = 0, content.left()
+            elif edges & Qt.Edge.RightEdge:
+                x, w = content.right() + 1, width - content.right() - 1
+            if edges & Qt.Edge.TopEdge:
+                y, h = 0, content.top()
+            elif edges & Qt.Edge.BottomEdge:
+                y, h = content.bottom() + 1, height - content.bottom() - 1
+            handle.setGeometry(x, y, w, h)
+            handle.setVisible(w > 0 and h > 0)
 
     def is_title_area(self, surface: QWidget, position: QPoint) -> bool:
         if (surface not in (self.tabs, self.tab_bar, self.controls)
@@ -87,46 +118,37 @@ class WindowChrome(QObject):
 
     def resize_edges(self, position: QPoint) -> Qt.Edge:
         edges = Qt.Edge(0)
-        if self.window.isMaximized() or self.window.isFullScreen():
+        if not self.window.rect().contains(position):
             return edges
-        border = self.RESIZE_BORDER
-        if position.x() < border:
+        content = self.window.contentsRect()
+        if position.x() < content.left():
             edges |= Qt.Edge.LeftEdge
-        elif position.x() >= self.window.width() - border:
+        elif position.x() > content.right():
             edges |= Qt.Edge.RightEdge
-        if position.y() < border:
+        if position.y() < content.top():
             edges |= Qt.Edge.TopEdge
-        elif position.y() >= self.window.height() - border:
+        elif position.y() > content.bottom():
             edges |= Qt.Edge.BottomEdge
         return edges
-
-    def _resize_cursor(self, edges: Qt.Edge) -> None:
-        if edges in (Qt.Edge.LeftEdge | Qt.Edge.TopEdge, Qt.Edge.RightEdge | Qt.Edge.BottomEdge):
-            self.window.setCursor(Qt.CursorShape.SizeFDiagCursor)
-        elif edges in (Qt.Edge.RightEdge | Qt.Edge.TopEdge, Qt.Edge.LeftEdge | Qt.Edge.BottomEdge):
-            self.window.setCursor(Qt.CursorShape.SizeBDiagCursor)
-        elif edges & (Qt.Edge.LeftEdge | Qt.Edge.RightEdge):
-            self.window.setCursor(Qt.CursorShape.SizeHorCursor)
-        elif edges:
-            self.window.setCursor(Qt.CursorShape.SizeVerCursor)
-        else:
-            self.window.unsetCursor()
 
     def eventFilter(self, watched, event) -> bool:
         kind = event.type()
         if watched is self.window:
             if kind == QEvent.Type.WindowStateChange:
                 self._sync_window_state()
-            elif kind == QEvent.Type.MouseMove:
-                self._resize_cursor(self.resize_edges(event.position().toPoint()))
-            elif (kind == QEvent.Type.MouseButtonPress
-                  and event.button() == Qt.MouseButton.LeftButton):
-                edges = self.resize_edges(event.position().toPoint())
-                if edges:
-                    return self.window.windowHandle().startSystemResize(edges)
-            elif kind == QEvent.Type.Leave:
-                self.window.unsetCursor()
-        elif (watched in (self.tabs, self.tab_bar, self.controls)
+            elif kind == QEvent.Type.Resize:
+                self._layout_resize_handles()
+        if ((watched is self.window or watched in self._resize_handles.values())
+                and kind == QEvent.Type.MouseButtonPress
+                and event.button() == Qt.MouseButton.LeftButton):
+            position = watched.mapTo(self.window, event.position().toPoint())
+            edges = self.resize_edges(position)
+            if edges:
+                if self.window.windowHandle().startSystemResize(edges):
+                    event.accept()
+                # A failed native start must not bubble up and be attempted twice.
+                return True
+        if (watched in (self.tabs, self.tab_bar, self.controls)
               and kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick)
               and event.button() == Qt.MouseButton.LeftButton
               and self.is_title_area(watched, event.position().toPoint())):

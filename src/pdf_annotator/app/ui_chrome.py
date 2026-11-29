@@ -186,7 +186,12 @@ def application_stylesheet() -> str:
     QListWidget#annotation_list::item {{ padding: 0; }}
     QListWidget::item:hover {{ background: {COLORS.hover}; }}
     QListWidget::item:selected {{ background: {COLORS.active}; color: {COLORS.primary}; }}
-    QSplitter::handle {{ background: {COLORS.border}; }}
+    QMainWindow::separator {{
+        width: 7px;
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+            stop:0 {COLORS.app}, stop:0.4285 {COLORS.app}, stop:0.4286 {COLORS.border},
+            stop:0.5714 {COLORS.border}, stop:0.5715 {COLORS.app}, stop:1 {COLORS.app});
+    }}
     """
 
 

@@ -951,3 +951,12 @@ uncommitted, and keep paid review and Adobe checks separate.
 Consolidate M27.2 and replay the archived Testoa proposals. Target
 AT-TEXTAPP-05. Correct false native conflicts only when the live range
 proof supports the distinction. Deliver the report and saved replay.
+
+### M28.1 — Interface polish
+
+After local consolidation of M27.3, simplify the review descriptions, scope
+resize cursors to their hit regions and align the annotation dock's visible
+separator with its drag area. Target AT-UI-POLISH-01–03 with focused Qt
+tests and record native manual checks separately in `M28_1_REPORT.md`.
+Leave M28.1 uncommitted. Bidirectional annotation/sidebar synchronization
+requires a separate M28.2 task.

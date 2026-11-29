@@ -1412,6 +1412,15 @@ They are not PDF annotations and never make the document dirty.
 
 ## 14. Sidebar architecture
 
+The sidebar remains a native right-hand Qt dock. Its separator uses a reserved
+layout gutter with a centered line, keeping the native hit test, resize limits
+and width restoration together. The outer frameless window exposes resize
+cursors on the edge and corner widgets occupying its margins, with system
+resize initiated from those same regions. The top-level window never sets a
+frame resize cursor for its children to inherit. Viewer tool and hover cursors
+are local to the viewport, while the Sticky Note reader and its text editor
+use their own cursors.
+
 The sidebar consumes the same annotation models used by overlays.
 
 It includes all seven domain kinds, representing an editorial correction as one logical entry even when its verified native encoding has associated objects. Insert/replacement text and target excerpts come from the same DTO; unsupported or unsafe-to-map external corrections remain read-only.

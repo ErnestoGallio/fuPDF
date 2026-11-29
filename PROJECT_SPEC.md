@@ -411,6 +411,13 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   planning even if other batches fail. An explicit Save or Save As persists the
   annotations. The applicable Adobe gates remain separate manual checks.
 
+The Italian review dialog explains each profile's intended use, submitted
+material, potential cost and annotation output in plain language. It discloses
+adjacent pages for the multimodal profile, and nearby passages and pertinent
+notes for the textual profile. For textual review it states that the PDF stays
+on the computer and only selected pages receive annotations. Both profiles
+disclose that user-entered editorial information accompanies the review.
+
 M26.1–M26.5 are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.6 and later phases require separate
 authorization.
@@ -817,6 +824,10 @@ Display current page / total pages based on the page with the largest visible ar
 
 - Right-side panel.
 - Can be collapsed to maximize document space and restored with one action.
+- Its resize cursor and drag start are confined to the area centered on the
+  visible divider, outside document and panel controls. Window resize cursors
+  belong to the outer frame. Tools and annotation readers retain their
+  context-specific cursors.
 
 ### SIDE-02 — Contents
 

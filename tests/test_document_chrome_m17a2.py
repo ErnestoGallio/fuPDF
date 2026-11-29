@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QLabel, QMenuBar, QTabBar, QToolBar, QWidgetAction
 
@@ -329,11 +330,74 @@ def test_frame_edges_delegate_resize_only_outside_interactive_content(
     resize_calls = []
     monkeypatch.setattr(window.windowHandle(), "startSystemResize",
                         lambda requested: resize_calls.append(requested) or True)
-    QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=point)
+    handle = window.childAt(point)
+    expected_cursor = (Qt.CursorShape.SizeFDiagCursor if horizontal == vertical and horizontal is not None
+                       else Qt.CursorShape.SizeBDiagCursor if horizontal is not None and vertical is not None
+                       else Qt.CursorShape.SizeHorCursor if horizontal is not None
+                       else Qt.CursorShape.SizeVerCursor)
+    assert handle.cursor().shape() == expected_cursor
+    assert window.cursor().shape() == window.tabs.cursor().shape() == Qt.CursorShape.ArrowCursor
+    QTest.mouseClick(handle, Qt.MouseButton.LeftButton, pos=handle.mapFrom(window, point))
     assert resize_calls == [edges]
     assert not chrome.resize_edges(window.rect().center())
     chrome.toggle_maximized()
     assert not chrome.resize_edges(point)
+    assert not handle.isVisible()
+
+
+def test_annotation_dock_separator_cursor_and_drag_share_the_visible_gap(chrome_window, app):
+    window, first, _ = chrome_window
+    window.open_paths([str(first)])
+    wait_until(lambda: bool(window._widgets))
+    sidebar = window.annotation_sidebar
+    sidebar.show()
+    app.processEvents()
+    native = window.windowHandle()
+    for width in (1000, 760):
+        window.resize(width, 640)
+        app.processEvents()
+        central = window.tabs.geometry()
+        dock = sidebar.geometry()
+        gap = range(central.right() + 1, dock.left())
+        assert len(gap) == 7
+        y = dock.center().y()
+        image = window.grab().toImage()
+        dpr = image.devicePixelRatio()
+        center = gap[len(gap) // 2]
+        physical_y = int((y + 0.5) * dpr)
+        assert image.pixelColor(int((center + 0.5) * dpr), physical_y) == QColor(COLORS.border)
+        for x in (center - 2, center + 2):
+            assert image.pixelColor(int((x + 0.5) * dpr), physical_y) == QColor(COLORS.app)
+        for x in (gap[0], gap[-1]):
+            initial_width = sidebar.width()
+            QTest.mouseMove(native, QPoint(x, y))
+            assert window.cursor().shape() == Qt.CursorShape.SplitHCursor
+            QTest.mousePress(native, Qt.MouseButton.LeftButton, pos=QPoint(x, y))
+            # Finish outside the original and final separator for one drag.
+            QTest.mouseMove(native, QPoint(x - 24, y))
+            release = QPoint(x - 24 if x == gap[0] else x - 42, y)
+            QTest.mouseRelease(native, Qt.MouseButton.LeftButton, pos=release)
+            app.processEvents()
+            assert sidebar.width() > initial_width
+            released_width = sidebar.width()
+            QTest.mouseMove(native, QPoint(x - 80, y))
+            app.processEvents()
+            assert sidebar.width() == released_width
+            assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+            window.resizeDocks([sidebar], [initial_width], Qt.Orientation.Horizontal)
+            app.processEvents()
+        for x in (central.right(), dock.left()):
+            QTest.mouseMove(native, QPoint(x, y))
+            assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+    width_before_hide = sidebar.width()
+    sidebar.hide()
+    app.processEvents()
+    QTest.mouseMove(native, QPoint(center, y))
+    assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert window.tabs.geometry().contains(QPoint(center, y))
+    sidebar.show()
+    app.processEvents()
+    assert sidebar.width() == width_before_hide
 
 
 @pytest.mark.parametrize("filename", ["a.pdf", "Long proof filename with editorial comments and revisions.pdf"])

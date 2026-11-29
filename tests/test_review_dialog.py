@@ -13,7 +13,9 @@ from pdf_annotator.app.document_session import Lifecycle
 from pdf_annotator.app.main_window import MainWindow
 from pdf_annotator.services import review_store, review_transport
 from pdf_annotator.services.review_contract.metrics import SOL_MODEL, TERRA_MODEL
-from pdf_annotator.services.review_contract.prompt_profiles import PROMPT_PROFILES, PromptProfile
+from pdf_annotator.services.review_contract.prompt_profiles import (
+    DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE, PromptProfile,
+)
 from pdf_annotator.services.review_jobs import ReviewScheduler
 from pdf_annotator.services.review_transport import classify_response
 from pdf_annotator.services.review_worker import ReviewWorker
@@ -184,6 +186,43 @@ def test_profile_selector_is_populated_from_registry(window, pdf_fixture_copy, t
                         PromptProfile("Profilo presente nel registro", PROMPT_PROFILES["schoolbook"].path))
     dialog = show_dialog(window)
     assert dialog.profile.currentData() == "schoolbook" and dialog.profile.findData("offline-test-entry") >= 0
+
+
+def test_profile_descriptions_switch_and_fit_at_supported_widths(window, app, pdf_fixture_copy, tmp_path):
+    opened(window, pdf_fixture_copy(tmp_path / "Esempio.pdf"))
+    dialog = show_dialog(window)
+    assert dialog.profile.currentData() == DEFAULT_PROMPT_PROFILE
+    descriptions = {}
+    for profile, screenshot in ((DEFAULT_PROMPT_PROFILE, "multimodale.png"),
+                                (TEXTUAL_PROMPT_PROFILE, "testuale.png")):
+        dialog.profile.setCurrentIndex(dialog.profile.findData(profile))
+        descriptions[profile] = dialog.notice.text()
+        for width in (dialog.minimumWidth(), 500, 660):
+            dialog.resize(width, dialog.height())
+            app.processEvents()
+            assert dialog.notice.isVisible()
+            assert dialog.notice.height() >= dialog.notice.heightForWidth(dialog.notice.width())
+            assert dialog.configuration.geometry().bottom() < dialog.notice.geometry().top()
+            assert dialog.notice.geometry().bottom() < dialog.credential_status.geometry().top()
+            assert dialog.rect().contains(dialog.start_button.geometry())
+            last_field = dialog.context["indicazioni_aggiuntive"]
+            assert dialog.configuration.rect().contains(last_field.geometry())
+            if profile == TEXTUAL_PROMPT_PROFILE:
+                assert dialog.archive_proposals.isVisible()
+                assert dialog.configuration.rect().contains(dialog.archive_proposals.geometry())
+                assert last_field.geometry().bottom() < dialog.archive_proposals.geometry().top()
+        dialog.resize(500, dialog.height())
+        app.processEvents()
+        assert dialog.grab().save(str(tmp_path / screenshot))
+    multimodal, textual = descriptions.values()
+    assert "testo, immagini e impaginazione" in multimodal and "pagine vicine" in multimodal
+    assert "solo il testo" in textual and "brani adiacenti" in textual and "note pertinenti" in textual
+    assert "Il PDF resta sul computer" in textual and "soltanto alle pagine selezionate" in textual
+    for description in (multimodal, textual):
+        assert "OpenAI" in description and "come annotazioni" in description and "comporta un costo" in description
+        assert not any(term in description.lower() for term in ("json", "batch", "manifest", "pagine fisiche"))
+    dialog.profile.setCurrentIndex(dialog.profile.findData(DEFAULT_PROMPT_PROFILE))
+    assert dialog.notice.text() == multimodal
 
 
 def test_physical_page_steppers_mouse_keyboard_and_bounds(window, pdf_fixture_copy, tmp_path):

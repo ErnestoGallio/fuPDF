@@ -70,6 +70,7 @@ class StickyNoteReader(QFrame):
         self._loaded = False
         self._failed = False
         self.setObjectName("stickyNoteReader")
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.setStyleSheet(f"""
             QFrame#stickyNoteReader {{ background: {COLORS.chrome};
                 border: 1px solid {COLORS.border}; border-radius: 8px; }}

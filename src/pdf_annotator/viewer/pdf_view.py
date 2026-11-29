@@ -452,10 +452,7 @@ class PdfView(QAbstractScrollArea):
             self.cancel_ink_move()
             self.set_text_box_enabled(False)
         self.session.ui.pen_enabled = enabled
-        if enabled:
-            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
-        else:
-            self.viewport().unsetCursor()
+        self._restore_interaction_cursor()
         self.pen_state_changed.emit()
 
     def set_text_box_enabled(self, enabled: bool) -> bool:
@@ -475,10 +472,7 @@ class PdfView(QAbstractScrollArea):
         else:
             self._text_box_drag = None
         self.session.ui.text_box_enabled = enabled
-        if enabled:
-            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
-        elif not self.pen_enabled:
-            self.viewport().unsetCursor()
+        self._restore_interaction_cursor()
         self.pen_state_changed.emit()
         self.viewport().update()
         return True
@@ -501,10 +495,7 @@ class PdfView(QAbstractScrollArea):
             self._callout_anchor = None
             self._callout_drag = None
         self.session.ui.callout_enabled = enabled
-        if enabled:
-            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
-        elif not self.pen_enabled and not self.text_box_enabled:
-            self.viewport().unsetCursor()
+        self._restore_interaction_cursor()
         self.pen_state_changed.emit()
         self.viewport().update()
         return True
@@ -547,10 +538,7 @@ class PdfView(QAbstractScrollArea):
         elif getattr(self.session.ui, attribute):
             self._clear_editorial_interaction()
         setattr(self.session.ui, attribute, enabled)
-        if enabled:
-            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
-        elif not (self.pen_enabled or self.text_box_enabled or self.callout_enabled):
-            self.viewport().unsetCursor()
+        self._restore_interaction_cursor()
         self.pen_state_changed.emit()
         self.viewport().update()
 
@@ -934,6 +922,7 @@ class PdfView(QAbstractScrollArea):
             return
         if not active:
             self.external_interaction.cancel_gesture()
+            self._end_transient_pan(Qt.KeyboardModifier.NoModifier)
             self._appearance_epoch += 1
             if self.session.worker is not None:
                 self.session.worker.cancel_annotation_appearances()
@@ -1224,12 +1213,14 @@ class PdfView(QAbstractScrollArea):
             self._restore_interaction_cursor()
 
     def _restore_interaction_cursor(self) -> None:
+        self.viewport().setCursor(self._tool_cursor())
+
+    def _tool_cursor(self) -> Qt.CursorShape:
         if self.pen_enabled or self.text_box_enabled or self.callout_enabled:
-            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
-        elif self.delete_text_enabled or self.insert_text_enabled or self.replace_text_enabled:
-            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
-        else:
-            self.viewport().unsetCursor()
+            return Qt.CursorShape.CrossCursor
+        if self.delete_text_enabled or self.insert_text_enabled or self.replace_text_enabled:
+            return Qt.CursorShape.IBeamCursor
+        return Qt.CursorShape.ArrowCursor
 
     def mousePressEvent(self, event) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
@@ -1387,6 +1378,7 @@ class PdfView(QAbstractScrollArea):
             self.text_layer.clear()
             self.external_interaction.press(summary, point)
             if summary.kind == "sticky_note":
+                self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
                 self.sticky_note_reader.open_note(summary)
             event.accept()
             return
@@ -1412,6 +1404,7 @@ class PdfView(QAbstractScrollArea):
             # Qt's drag threshold. This keeps normal clicks from producing the
             # old one-character range while retaining M6 drag semantics.
             self._text_caret_click = _TextCaretClick(page_index, canonical, QPointF(point))
+            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
         else:
             self.text_layer.clear()
         event.accept()
@@ -1422,6 +1415,13 @@ class PdfView(QAbstractScrollArea):
             event.accept()
             return True
         return super().eventFilter(watched, event)
+
+    def viewportEvent(self, event) -> bool:
+        if event.type() == QEvent.Type.Leave and not self._pan_active:
+            self._restore_interaction_cursor()
+        elif event.type() == QEvent.Type.UngrabMouse and self._pan_consumed:
+            self._end_transient_pan(Qt.KeyboardModifier.NoModifier)
+        return super().viewportEvent(event)
 
     def contextMenuEvent(self, event) -> None:
         """Handle platform routes that target the scroll area instead of its viewport."""
@@ -1439,8 +1439,6 @@ class PdfView(QAbstractScrollArea):
                 self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
                 event.accept()
                 return
-            if self.viewport().cursor().shape() == Qt.CursorShape.OpenHandCursor:
-                self._restore_interaction_cursor()
         if event.buttons() & Qt.MouseButton.LeftButton and self.external_interaction.move(event.position()):
             event.accept()
             return
@@ -1473,6 +1471,7 @@ class PdfView(QAbstractScrollArea):
                     self._set_selected_text_markup(None)
                     current = self._canonical_clamped(click.page_index, event.position())
                     if self.text_layer.begin_drag(click.page_index, click.start):
+                        self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
                         self.text_layer.update_drag(current)
             event.accept()
             return
@@ -1583,7 +1582,7 @@ class PdfView(QAbstractScrollArea):
             return
         page_index = self.text_layer.drag_page
         if not event.buttons():
-            self._update_freetext_hover_cursor(event.position())
+            self._update_hover_cursor(event.position(), event.modifiers())
         if page_index is None or not event.buttons() & Qt.MouseButton.LeftButton:
             super().mouseMoveEvent(event)
             return
@@ -1597,6 +1596,11 @@ class PdfView(QAbstractScrollArea):
         event.accept()
 
     def mouseReleaseEvent(self, event) -> None:
+        self._finish_mouse_release(event)
+        if not event.buttons():
+            self._update_hover_cursor(event.position(), event.modifiers())
+
+    def _finish_mouse_release(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self._pan_consumed:
             self._end_transient_pan(event.modifiers())
             event.accept()
@@ -1933,6 +1937,7 @@ class PdfView(QAbstractScrollArea):
             return
         if event.key() == Qt.Key.Key_Escape and self.external_interaction.gesture is not None:
             self.external_interaction.cancel_gesture()
+            self._restore_interaction_cursor()
             event.accept()
             return
         if (event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
@@ -3598,25 +3603,40 @@ class PdfView(QAbstractScrollArea):
         requested = PdfRect(x0, y0, x1, y1)
         return self._clamp_resize_rect(original, requested, rich_text, style)
 
-    def _update_freetext_hover_cursor(self, point: QPointF) -> None:
-        """Expose the same screen-space resize affordance for Text Box and Callout."""
-        if self.pen_enabled or self.text_box_enabled or self.callout_enabled:
-            return
+    def _update_hover_cursor(self, point: QPointF, modifiers: Qt.KeyboardModifier) -> None:
+        self.viewport().setCursor(self._hover_cursor(point, modifiers))
+
+    def _hover_cursor(self, point: QPointF, modifiers: Qt.KeyboardModifier) -> Qt.CursorShape:
+        """Resolve hover feedback without changing selection or starting a gesture."""
+        tool_cursor = self._tool_cursor()
+        if not self.viewport().rect().contains(point.toPoint()):
+            return tool_cursor
+        if (modifiers & Qt.KeyboardModifier.ControlModifier
+                and self._text_editor is None and self._editorial_editor is None):
+            return Qt.CursorShape.OpenHandCursor
+        if tool_cursor != Qt.CursorShape.ArrowCursor:
+            return tool_cursor
+        page_index = self._page_at_viewport(point)
+        if page_index is None:
+            return tool_cursor
         for model in reversed(tuple(self.session.annotations.values())):
-            if (model.ownership != AnnotationOwnership.CREATED_BY_APP
+            if (model.page_index != page_index or model.ownership != AnnotationOwnership.CREATED_BY_APP
                     or not isinstance(model.target, (RectTarget, CalloutTarget))):
                 continue
             rect = (model.target.rect if isinstance(model.target, RectTarget)
                     else model.target.text_rect)
             corner = self._resize_corner(point, model.page_index, rect)
             if corner in ("tl", "br"):
-                self.viewport().setCursor(Qt.CursorShape.SizeFDiagCursor)
-                return
+                return Qt.CursorShape.SizeFDiagCursor
             if corner in ("tr", "bl"):
-                self.viewport().setCursor(Qt.CursorShape.SizeBDiagCursor)
-                return
-        if not self.external_interaction.hover_cursor(point):
-            self.viewport().unsetCursor()
+                return Qt.CursorShape.SizeBDiagCursor
+        external_cursor = self.external_interaction.hover_cursor(point)
+        if external_cursor is not None:
+            return external_cursor
+        logical_id = self._hit_test_inventory(point, page_index)
+        if logical_id is not None and self.session.annotation_inventory[logical_id].kind == "sticky_note":
+            return Qt.CursorShape.PointingHandCursor
+        return tool_cursor
 
     @staticmethod
     def _clamp_resize_rect(original: PdfRect, requested: PdfRect, rich_text: RichText,

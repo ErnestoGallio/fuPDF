@@ -1570,6 +1570,24 @@ proposals and the two isolated targets. Confirm the cause in the native
 authorization step, preserve real conflicts and the previous-snapshot
 fallback, and verify the saved native groups, reasons and page streams.
 
+## M28.1 — Interface polish
+
+**AT-UI-POLISH-01 — Review descriptions.** Toggle both profiles and return
+to the default. Check their purpose, submitted material and context, local
+PDF and selected-page guarantees for textual review, annotations and cost.
+Check that text and controls fit at the minimum and wider supported sizes.
+
+**AT-UI-POLISH-02 — Local cursors.** From the startup screen, visit frame
+edges and corners, open a PDF and a Sticky Note, use its reader and close it.
+Check tool and pan cursors, release outside and inside the viewer, and close
+the PDF. The ordinary pointer and text caret remain appropriate to their own
+widgets. Test system window resizing on Windows separately from Qt tests.
+
+**AT-UI-POLISH-03 — Dock separator.** Check the painted line, hover and
+native drag throughout the same reserved gutter. Check adjacent widgets,
+release inside and outside the gutter, change window width, then hide and
+restore the dock. Repeat at a scaled DPI and verify the preserved dock width.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

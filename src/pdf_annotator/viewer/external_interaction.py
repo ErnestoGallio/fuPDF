@@ -191,22 +191,20 @@ class ExternalInteraction:
         if self.transition is not None and self.transition.summary.logical_id in affected:
             self.transition = None
 
-    def hover_cursor(self, point: QPointF) -> bool:
+    def hover_cursor(self, point: QPointF) -> Qt.CursorShape | None:
         summary = self.view.session.annotation_inventory.get(self.view.selected_inventory_id)
         if summary is None or not self.view._display_rect(summary.page_index,
                 summary.geometry.bbox).adjusted(-8, -8, 8, 8).contains(point):
-            return False
+            return None
         if (summary.kind == "line" and len(summary.geometry.line) == 2
                 and not self.view._hit_test_native_line(summary, point)):
-            return False
+            return None
         action = self.action_at(summary, point)
         if action is None:
-            return False
-        cursor = (Qt.CursorShape.SizeFDiagCursor if action in ("tl", "br") else
-                  Qt.CursorShape.SizeBDiagCursor if action in ("tr", "bl") else
-                  Qt.CursorShape.SizeAllCursor)
-        self.view.viewport().setCursor(cursor)
-        return True
+            return None
+        return (Qt.CursorShape.SizeFDiagCursor if action in ("tl", "br") else
+                Qt.CursorShape.SizeBDiagCursor if action in ("tr", "bl") else
+                Qt.CursorShape.SizeAllCursor)
 
     def paint(self, painter: QPainter, mapper: CoordinateMapper,
               summary: AnnotationSummary, selected: bool) -> None:

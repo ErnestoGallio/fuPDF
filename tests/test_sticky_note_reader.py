@@ -7,7 +7,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QKeySequence, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QToolButton, QWidget
@@ -60,6 +60,46 @@ def click_note(view, summary):
     point = note_icon_rect(view.coordinate_mapper(summary.page_index), summary.geometry.bbox).center()
     QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=point.toPoint())
     return view.sticky_note_reader
+
+
+def test_cursor_is_local_to_frame_note_reader_and_active_tool(opened_notes, app):
+    window, session, view, _ = opened_notes
+    viewport = view.viewport()
+    border = QPoint(2, window.height() // 2)
+    QTest.mouseMove(window.windowHandle(), border)
+    assert window.childAt(border).cursor().shape() == Qt.CursorShape.SizeHorCursor
+    assert viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert app.overrideCursor() is None
+
+    summary = note(session)
+    reader = click_note(view, summary)
+    assert reader.isVisible() and reader.logical_id == summary.logical_id
+    assert viewport.cursor().shape() == Qt.CursorShape.PointingHandCursor
+    assert reader.close_button.cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert reader.text.viewport().cursor().shape() == Qt.CursorShape.IBeamCursor
+    QTest.mouseClick(reader.close_button, Qt.MouseButton.LeftButton)
+    assert not reader.isVisible()
+    point = QPoint(8, viewport.height() // 2)
+    QTest.mouseMove(window.windowHandle(), viewport.mapTo(window, point))
+    assert viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+    view.set_pen_enabled(True)
+    assert viewport.cursor().shape() == Qt.CursorShape.CrossCursor
+    view.set_replace_text_enabled(True)
+    QTest.mouseMove(window.windowHandle(), viewport.mapTo(window, point + QPoint(0, 1)))
+    assert viewport.cursor().shape() == Qt.CursorShape.IBeamCursor
+    view.set_replace_text_enabled(False)
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, point)
+    assert viewport.cursor().shape() == Qt.CursorShape.OpenHandCursor
+    QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=QPoint(-1, point.y()))
+    assert viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, point)
+    app.sendEvent(viewport, QEvent(QEvent.Type.UngrabMouse))
+    assert viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+    QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=point)
+    window.tabs.tabCloseRequested.emit(window.tabs.currentIndex())
+    wait_until(lambda: not window.manager.sessions)
+    assert window.tabs.cursor().shape() == Qt.CursorShape.ArrowCursor
 
 
 def test_note_with_reply_keeps_parent_reader_and_groups_child_in_sidebar(opened_notes):

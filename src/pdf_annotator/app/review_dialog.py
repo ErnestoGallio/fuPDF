@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
-                               QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
+                               QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
 from ..services.review_contract.metrics import DEFAULT_MODEL, SOL_MODEL, TERRA_MODEL
@@ -44,14 +44,21 @@ TEXTUAL_PHASES = {
     "textual_batches": "Revisione dei batch…",
     "textual_localization": "Localizzazione e pianificazione delle correzioni…",
 }
+REVIEW_NOTICE = (
+    "Le eventuali informazioni editoriali che inserisci vengono inviate al servizio IA. "
+    "Le correzioni vengono inserite nel PDF come annotazioni. L’utilizzo dell’IA comporta un costo."
+)
 MULTIMODAL_NOTICE = (
-    "L’avvio invia a OpenAI le pagine fisiche selezionate e le pagine adiacenti di contesto. "
-    "L’uso dell’API può comportare un costo."
+    "L’IA analizza le pagine del PDF, considerando testo, immagini e impaginazione. "
+    "Indicata per libri scolastici e documenti con contenuti grafici. "
+    "Le pagine da analizzare vengono inviate a OpenAI, insieme alle eventuali pagine vicine utili come contesto."
+    "\n\n" + REVIEW_NOTICE
 )
 TEXTUAL_NOTICE = (
-    "L’avvio invia a OpenAI il testo estratto in formato JSON. Sono inclusi i blocchi che attraversano "
-    "l’intervallo e le note pertinenti, anche su altre pagine. Le annotazioni restano nelle pagine "
-    "selezionate. Il PDF resta sul computer. L’uso dell’API può comportare un costo."
+    "L’IA analizza il testo e le note estratti dal documento, individuando refusi ed errori linguistici. "
+    "Indicata per narrativa e saggistica. A OpenAI viene inviato solo il testo da analizzare, "
+    "compresi eventuali brani adiacenti e note pertinenti da altre pagine. Il PDF resta sul computer."
+    "\n\n" + REVIEW_NOTICE + " Le annotazioni sono applicate soltanto alle pagine selezionate."
 )
 CREDENTIAL_STATES = {
     "unchecked": "Stato della chiave non disponibile.",
@@ -149,8 +156,8 @@ class ReviewDialog(QDialog):
         form.addRow(self.archive_proposals)
         layout.addWidget(self.configuration)
         self.notice = QLabel(self)
+        self.notice.setTextFormat(Qt.TextFormat.PlainText)
         self.notice.setWordWrap(True)
-        self.notice.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         layout.addWidget(self.notice)
 
         self.progress = QLabel(self)
@@ -286,6 +293,19 @@ class ReviewDialog(QDialog):
         self.credentials_button.setChecked(False)
         super().hideEvent(event)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_notice()
+
+    def _fit_notice(self) -> None:
+        # The fixed-height dialog uses size hints, which can wrap a QLabel
+        # at a different width from the one it will actually receive.
+        margins = self.layout().contentsMargins()
+        width = self.contentsRect().width() - margins.left() - margins.right()
+        height = self.notice.heightForWidth(width)
+        if height >= 0 and self.notice.minimumHeight() != height:
+            self.notice.setFixedHeight(height)
+
     def _toggle_credentials(self, visible: bool) -> None:
         self.credential_panel.setVisible(visible)
         if visible:
@@ -383,9 +403,10 @@ class ReviewDialog(QDialog):
         self.notice.setVisible(ready and not running)
         textual_setup = self.profile.currentData() == TEXTUAL_PROMPT_PROFILE
         self.notice.setText(TEXTUAL_NOTICE if textual_setup else MULTIMODAL_NOTICE)
-        self.archive_proposals.setVisible(textual_setup)
-        self.limits.setVisible(limits)
-        self.configuration.layout().labelForField(self.limits).setVisible(limits)
+        form = self.configuration.layout()
+        form.setRowVisible(self.archive_proposals, textual_setup)
+        form.setRowVisible(self.limits, limits)
+        self._fit_notice()
         self.start_button.setVisible(ready and not running)
         self.start_button.setEnabled(ready and not session.saving and not controller.closing
                                      and not controller.credential_busy

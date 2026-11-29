@@ -431,8 +431,8 @@ def test_callout_rich_edit_move_resize_anchor_transfer_and_delete(tmp_path, app,
                                        current.target.text_rect) is None
         view.session.ui.zoom = 1
         display = view._display_rect(0, current.target.text_rect)
-        view._update_freetext_hover_cursor(QPoint(display.bottomRight().x() + 12,
-                                                  display.bottomRight().y()))
+        view._update_hover_cursor(QPointF(display.bottomRight().x() + 12, display.bottomRight().y()),
+                                  Qt.KeyboardModifier.NoModifier)
         assert view.viewport().cursor().shape() == Qt.CursorShape.SizeFDiagCursor
         box = _point(view, 0, (300, 190)); moved = _point(view, 0, (340, 215))
         QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=box)
