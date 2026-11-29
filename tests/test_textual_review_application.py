@@ -106,6 +106,28 @@ def test_textual_atomic_failure_cleans_group_and_allows_next_target(tmp_path, ma
     assert not any(name.startswith(failed) for a in state["annotations"] for name in a)
 
 
+def test_textual_conflict_with_correction_from_previous_snapshot(tmp_path, manager, scheduler):
+    session = _opened(manager, _make_pdf(tmp_path / "previous.pdf"))
+
+    async def correction(reader, action, fields):
+        batch = await reader.read(1)
+        block = next(b for b in json.loads(batch.payload)["blocks"] if "Frase da modificare" in b["text"])
+        yield batch.reply([proposal("target", block["id"], action, original="Frase da modificare", **fields)])
+
+    initial = settled(manager.review_application.start_textual(
+        scheduler, session.document_id, lambda reader: correction(reader, "replace", {"replacement": "Nuova frase"})))
+    [applied] = initial["outcomes"]
+    assert applied["status"] == "applied"
+    closed = manager.review_application.close(session.document_id)
+    wait_until(closed.done)
+    closed.result()
+    replay = settled(manager.review_application.start_textual(
+        scheduler, session.document_id, lambda reader: correction(reader, "delete", {})))
+    [blocked] = replay["outcomes"]
+    assert (blocked["status"], blocked["diagnostic"]) == ("conflict", "review_conflict")
+    assert set(session.annotations) == {applied["annotation_id"]} and session.document_revision == 1
+
+
 @pytest.mark.parametrize("termination", ["cancel", "close"])
 def test_textual_cancellation_and_other_document_isolation(tmp_path, manager, scheduler, termination):
     a = _opened(manager, _make_pdf(tmp_path / "a.pdf"))

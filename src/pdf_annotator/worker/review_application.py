@@ -9,6 +9,7 @@ from typing import Any, Callable
 import pymupdf
 
 from ..domain.annotation_commands import AnnotationCommand, CommandContext, CommandSource
+from ..domain.annotation_models import AnnotationModel
 from ..domain.errors import DomainValidationError, MutationErrorCode
 from ..domain.identifiers import AnnotationId, new_command_id
 from ..domain.kinds import AnnotationKind
@@ -43,23 +44,24 @@ def _unchanged(identity: FileIdentity) -> bool:
         return False
 
 
+def _quad_rect(quad):
+    return pymupdf.Quad(*[(point.x, point.y) for point in
+                         (quad.upper_left, quad.upper_right, quad.lower_left, quad.lower_right)]).rect
+
+
 def _target_conflict(left: Any, right: Any) -> bool:
     if isinstance(left, TextInsertionTarget) and isinstance(right, TextInsertionTarget):
         return left.anchor == right.anchor and left.boundary_top == right.boundary_top
     if isinstance(left, TextRangeTarget) and isinstance(right, TextInsertionTarget):
         return _target_conflict(right, left)
 
-    def rect(quad):
-        return pymupdf.Quad(*[(point.x, point.y) for point in
-                             (quad.upper_left, quad.upper_right, quad.lower_left, quad.lower_right)]).rect
-
     if isinstance(left, TextInsertionTarget) and isinstance(right, TextRangeTarget):
         top = left.boundary_top or left.anchor
         y = (left.anchor.y + top.y) / 2
         return any(bounds.x0 < left.anchor.x < bounds.x1 and bounds.y0 < y < bounds.y1
-                   for bounds in map(rect, right.quads))
+                   for bounds in map(_quad_rect, right.quads))
     return (isinstance(left, TextRangeTarget) and isinstance(right, TextRangeTarget)
-            and any(rect(a).intersects(rect(b)) for a in left.quads for b in right.quads))
+            and any(_quad_rect(a).intersects(_quad_rect(b)) for a in left.quads for b in right.quads))
 
 
 class ReviewApplicationWorker:
@@ -70,6 +72,7 @@ class ReviewApplicationWorker:
         self._key = token_bytes(32)
         self._authorized: AnnotationCommand | None = None
         self._guard: Callable[[], None] | None = None
+        self._compare_ranges: Callable[[AnnotationModel], bool | None] | None = None
 
     def _base(self, data: dict, *, confirmed: bool = False) -> tuple:
         keys = {"snapshot_id", "job_id", "annotation_id", "proposal"}
@@ -143,6 +146,7 @@ class ReviewApplicationWorker:
         if self._authorized != command:
             raise DomainValidationError(MutationErrorCode.STALE_TEXT_TARGET)
         guard = self._guard
+        compare_ranges = self._compare_ranges
         self.clear()
         try:
             self._snapshots.checked_snapshot(command.context.review_snapshot_id)
@@ -154,10 +158,13 @@ class ReviewApplicationWorker:
             guard()
         if adapter.review_owned(command.annotation_id.value) is not None:
             raise DomainValidationError(MutationErrorCode.DUPLICATE_COMMAND)
-        if isinstance(command.target, (TextRangeTarget, TextInsertionTarget)) and any(
-                _target_conflict(command.target, other.target)
-                for other in adapter.review_editorial_on_page(command.target.page_index)):
-            raise DomainValidationError(MutationErrorCode.REVIEW_CONFLICT)
+        if isinstance(command.target, (TextRangeTarget, TextInsertionTarget)):
+            for other in adapter.review_editorial_on_page(command.target.page_index):
+                conflict = compare_ranges(other) if compare_ranges is not None else None
+                if conflict is None:
+                    conflict = _target_conflict(command.target, other.target)
+                if conflict:
+                    raise DomainValidationError(MutationErrorCode.REVIEW_CONFLICT)
 
     def lookup(self, data: dict, service: WorkerTextService, adapter: Any, identity: FileIdentity) -> dict:
         if not _unchanged(identity) or set(data) != {"annotation_id", "page_index", "operation"}:
@@ -181,10 +188,13 @@ class ReviewApplicationWorker:
             others = tuple(xref for xref in group.components if xref != root)
         return {"pdf_nm": annotation_id, "xref": root, "associated_xrefs": others}
 
-    def permit(self, command: AnnotationCommand, guard: Callable[[], None]) -> None:
+    def permit(self, command: AnnotationCommand, guard: Callable[[], None],
+               compare_ranges: Callable[[AnnotationModel], bool | None] | None = None) -> None:
         self._authorized = command
         self._guard = guard
+        self._compare_ranges = compare_ranges
 
     def clear(self) -> None:
         self._authorized = None
         self._guard = None
+        self._compare_ranges = None

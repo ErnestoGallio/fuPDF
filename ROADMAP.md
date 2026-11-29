@@ -945,3 +945,9 @@ proposal archive. Target AT-UNICODE-05–09 and repeat relevant textual
 application tests using simulated replies. Preserve native streams and
 whole-glyph geometry. Deliver `M27_2_REPORT.md`, leave the implementation
 uncommitted, and keep paid review and Adobe checks separate.
+
+### M27.3 — Textual application conflict replay
+
+Consolidate M27.2 and replay the archived Testoa proposals. Target
+AT-TEXTAPP-05. Correct false native conflicts only when the live range
+proof supports the distinction. Deliver the report and saved replay.

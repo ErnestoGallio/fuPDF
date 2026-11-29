@@ -1563,6 +1563,13 @@ default, exact job/batch/slot matching, rejected and malformed proposals,
 no credential or HTTP-envelope data, bounded atomic persistence and
 access through the existing archive.
 
+## M27.3 — Textual application conflicts
+
+**AT-TEXTAPP-05 — Proven neighboring rows.** Replay all 31 archived Testoa
+proposals and the two isolated targets. Confirm the cause in the native
+authorization step, preserve real conflicts and the previous-snapshot
+fallback, and verify the saved native groups, reasons and page streams.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

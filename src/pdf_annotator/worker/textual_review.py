@@ -12,9 +12,12 @@ import pymupdf
 from ..domain.annotation_commands import (
     CommandContext, CommandSource, CreateDeleteText, CreateInsertText, CreateReplaceText, CreateStickyNote,
 )
+from ..domain.annotation_models import AnnotationModel
 from ..domain.editorial_batches import BatchPolicy, build_editorial_batches
 from ..domain.editorial_classification import classify_editorial
-from ..domain.editorial_localization import EditorialLocation, EditorialLocalizer, iter_proposal_conflicts
+from ..domain.editorial_localization import (
+    EditorialLocation, EditorialLocalizer, iter_proposal_conflicts, native_ranges_overlap,
+)
 from ..domain.editorial_metadata import EditorialMetadata
 from ..domain.errors import DomainValidationError, MutationErrorCode
 from ..domain.identifiers import AnnotationId, new_command_id
@@ -25,7 +28,7 @@ from ..domain.targets import TextInsertionTarget, TextRangeTarget
 from ..domain.textual_review_limits import MAX_BATCH_PROPOSALS, MAX_SESSION_PROPOSALS
 from ..services.review_application import proposal_identity
 from .editorial_geometry import EditorialGeometry
-from .review_application import _signature, _unchanged
+from .review_application import _quad_rect, _signature, _unchanged
 from .review_snapshot import ReviewError, fingerprint
 from .save_validation import Ref, _parse
 from .selective_note_evidence import scan_note_geometry
@@ -44,6 +47,22 @@ def _changed():
 
 def _manifest_hash(manifest):
     return sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
+def _textual_range_conflict(left: EditorialLocation, right: EditorialLocation) -> bool:
+    if native_ranges_overlap(left.native, right.native):
+        return True
+    for a in left.geometry:
+        for b in right.geometry:
+            same_row = (a.source.block, a.source.line) == (b.source.block, b.source.line)
+            for x in map(_quad_rect, a.quads):
+                for y in map(_quad_rect, b.quads):
+                    # Separate, proven rows can share ascender/descent space.
+                    # Preserve the guard when either quad reaches the other's midline.
+                    if x.intersects(y) and (same_row or x.y0 <= (y.y0+y.y1)/2 <= x.y1
+                                            or y.y0 <= (x.y0+x.y1)/2 <= y.y1):
+                        return True
+    return False
 
 
 def prepare_textual_document(frozen, extraction_id: str, policy: BatchPolicy, *, session_id: str | None = None,
@@ -153,6 +172,7 @@ class TextualReviewWorker:
         self.order = ()
         self.planned = False
         self.claimed = set()
+        self.planned_by_annotation = {}
         self.collected = set()
         self.selected_pages = None
 
@@ -284,6 +304,8 @@ class TextualReviewWorker:
             elif row.slot in repeats:
                 row.status, row.diagnostic = "duplicate", "equivalent_native_target"
         self.planned = True
+        self.planned_by_annotation = {row.annotation_id: row for row in self.outcomes
+                                      if row.status == "applicable"}
         return {"outcomes": [dict(slot=r.slot, proposal_id=r.label, batch=r.batch, annotation_id=r.annotation_id,
                                   status=r.status, diagnostic=r.diagnostic,
                                   pages=tuple(dict.fromkeys(n.page for n in r.location.native)) or (
@@ -335,7 +357,17 @@ class TextualReviewWorker:
                 raise DomainValidationError(MutationErrorCode.REVIEW_DOCUMENT_CHANGED) from None
             self.claimed.add(slot)
 
-        self.application.permit(command, guard)
+        def compare(other: AnnotationModel) -> bool | None:
+            prior = self.planned_by_annotation.get(other.annotation_id.value)
+            if (prior is None or prior.slot not in self.claimed
+                    or not isinstance(other.target, TextRangeTarget)
+                    or other.target.snapshot_id != self.snapshot.snapshot_id
+                    or other.document_generation != context.document_generation
+                    or other.target.quads != tuple(q for line in prior.location.geometry for q in line.quads)):
+                return None
+            return _textual_range_conflict(row.location, prior.location)
+
+        self.application.permit(command, guard, compare if isinstance(command.target, TextRangeTarget) else None)
         return {"command": command_to_payload(command), "conversion_ms": (perf_counter()-started)*1000}
 
     def command(self, service, context, row, page):

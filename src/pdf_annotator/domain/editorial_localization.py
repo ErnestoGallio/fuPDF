@@ -448,6 +448,10 @@ def proposal_conflicts(results: tuple[EditorialLocation,...]) -> tuple[tuple[str
     return tuple(iter_proposal_conflicts(results))
 
 
+def native_ranges_overlap(left: tuple[NativeRange, ...], right: tuple[NativeRange, ...]) -> bool:
+    return any(a.page == b.page and a.start < b.end and b.start < a.end for a in left for b in right)
+
+
 def iter_proposal_conflicts(results: tuple[EditorialLocation, ...]) -> Iterator[tuple[str, str, str]]:
     for i,a in enumerate(results):
         if a.status!='applicable': continue
@@ -464,7 +468,7 @@ def iter_proposal_conflicts(results: tuple[EditorialLocation, ...]) -> Iterator[
                 if not any(n.page==caret.page and n.start<caret.native_offset<n.end for n in (b.native if a.caret else a.native)):
                     continue
                 kind='overlap'
-            elif any(x.page==y.page and x.start<y.end and y.start<x.end for x in a.native for y in b.native):
+            elif native_ranges_overlap(a.native, b.native):
                 kind='overlap'
             else:
                 continue

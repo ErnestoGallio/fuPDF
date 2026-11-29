@@ -948,6 +948,12 @@ fields separately from the overall report. Bind rows to the exact job,
 snapshot, extraction, batch digest and slot. The artifact is local and
 retains proposals even when localization or application rejects them.
 
+For textual range corrections, the one-use native permit can compare two
+verified targets from the same snapshot and plan. Disjoint ranges on distinct
+native rows may share only the vertical edges of quad bounds. Keep conflicts
+on the same row, overlaps reaching either vertical midpoint, real native
+range overlaps and the existing geometric guard when proof is unavailable.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)
