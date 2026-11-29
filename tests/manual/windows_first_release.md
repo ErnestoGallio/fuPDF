@@ -10,9 +10,10 @@ pubblico esatto e le istruzioni aggiornate per il CRT di sistema.
 
 Da PowerShell x64, nel checkout pubblico, usare lo SHA completo del commit
 pubblico scelto per la release e verificarlo sul repository pubblico.
-Gli otto archivi upstream devono essere
-disponibili nelle cache passate allo script, insieme agli eventuali
-materiali aggiuntivi richiesti dalla build effettiva.
+Gli archivi elencati in `packaging/windows/source-archives.json` devono
+essere disponibili nelle cache passate allo script, insieme agli eventuali
+materiali aggiuntivi richiesti dalla build effettiva. Per v0.19.0, la cache
+`tmp/fupdf-upstream` può contenere gli archivi PyPI di fontTools e pypdf.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,7 @@ if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'Serve lo SHA completo del commi
 $release = Join-Path (Get-Location) "tmp\windows-release-$commit"
 New-Item -ItemType Directory -Path $release | Out-Null
 $stage = Join-Path $release 'sources'
-& .\.venv\Scripts\python.exe -I -B packaging/windows/stage_source_archives.py --cache tmp/m226c-sources --cache tmp/m226e --output $stage --release-commit $commit
+& .\.venv\Scripts\python.exe -I -B packaging/windows/stage_source_archives.py --cache tmp/m226c-sources --cache tmp/m226e --cache tmp/fupdf-upstream --output $stage --release-commit $commit
 if ($LASTEXITCODE -ne 0) { throw 'Staging dei sorgenti fallito.' }
 
 $receiptFile = Join-Path $stage 'RELEASE-SOURCE.json'

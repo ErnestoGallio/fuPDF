@@ -27,7 +27,7 @@ La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qu
    estratti e la struttura originale.
 3. Avvia `fuPDF.exe` dalla cartella estratta e usa **File → Apri**.
 
-La v0.18.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
+La v0.19.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
 
 ## Revisione con IA
@@ -37,11 +37,13 @@ la tua chiave OpenAI e seleziona **Salva chiave**. Windows la conserva in Gestio
 credenziali. Scegli profilo, modello e intervallo fisico, poi seleziona
 **Avvia revisione**. L'uso dell'API può generare costi sul tuo account OpenAI.
 
-Gli estratti inviati possono contenere pagine adiacenti di contesto, metadati
-e annotazioni. Anche il contesto editoriale che inserisci viene inviato. Le
-proposte utilizzabili possono diventare annotazioni nella scheda aperta. Salvi
-le modifiche con i normali comandi di salvataggio. Lettura e annotazione manuale
-funzionano offline. [Informativa sulla privacy](PRIVACY.md)
+La revisione multimodale scolastica invia estratti PDF, che possono contenere
+pagine adiacenti, metadati e annotazioni. La revisione testuale invia il testo
+estratto in JSON, comprese le note pertinenti, e conserva localmente PDF e
+geometrie. Entrambi i profili inviano il contesto editoriale che inserisci e
+possono applicare le proposte utilizzabili come annotazioni native. Salvi le
+modifiche con i normali comandi. Lettura e annotazione manuale funzionano offline.
+[Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 ## Interoperabilità PDF
 
@@ -70,7 +72,8 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -m pdf_annotator
 ~~~
 
-Il progetto fissa PySide6 6.11.2 e PyMuPDF 1.28.2. Per eseguire i test, installa
+Il progetto fissa PySide6 6.11.2, PyMuPDF 1.28.2, fontTools 4.69.1 e pypdf 7.2.0.
+Per eseguire i test, installa
 `.[test]` con pip. Le fixture automatiche sono generate localmente.
 [Istruzioni per contribuire](CONTRIBUTING.md)
 

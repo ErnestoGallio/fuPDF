@@ -48,6 +48,18 @@
       "url": "https://releases.llvm.org/3.6.2/llvm-3.6.2.src.tar.xz",
       "sha256": "f60dc158bfda6822de167e87275848969f0558b3134892ff54fced87e4667b94",
       "digest_origin": "measured from upstream download"
+    },
+    {
+      "filename": "fonttools-4.69.1.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/06/7a/83dd380d74b56a57c3eafce90265035d8727469d05ca4d2942d14367a6c7/fonttools-4.69.1.tar.gz",
+      "sha256": "d09a2ea8ed4c71ac52e789ba9313da3e26cee3f812400d7e8a8b3a38d0f98dfe",
+      "digest_origin": "PyPI"
+    },
+    {
+      "filename": "pypdf-7.2.0.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/89/7b/5dff016bef001c3556c5fdd7645ec80251b78bb496b049d2ab9ec497b087/pypdf-7.2.0.tar.gz",
+      "sha256": "b2c637b6f0be3def1f762fd8be20118736bafdffc75badab80db003d7a9ed110",
+      "digest_origin": "PyPI"
     }
   ]
 }

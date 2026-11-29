@@ -982,3 +982,25 @@ PDF engine tests in separate pytest processes and verify their combined
 collection against ordinary discovery. The user ran the complete suite
 with `tests.run_suite` after the isolation fix and confirmed PASS with only
 the expected historical Callout spike skip. See `M29_1_REPORT.md`.
+
+### M30.1 — Windows x64 release candidate v0.19.0
+
+The user authorized packaging after M29.1 and the targeted test portability
+checks. Further M29.2 checks are deferred. Target AT-RC-01 through AT-RC-04.
+Reuse the v0.18.0 Windows procedure with a separate local source snapshot and
+the system Visual C++ runtime. Produce the portable and source ZIPs, hashes and
+`M30_1_REPORT.md`. Run focused checks on the candidate without starting a paid
+review or repeating the full suite. Manual qualification of this build and
+release publication remain separate steps.
+
+The user confirmed the manual smoke test of the exact M30.1 Windows x64
+candidate and authorized publication. The existing `/PageMode` save
+limitation is recorded as non-blocking. M29.2 and unperformed checks remain
+deferred.
+
+### M30.2 — Publish v0.19.0
+
+Preserve the tested Windows binary and verify its build inputs against main.
+Publish the binary, exact tagged source and checksums, then update the
+stable Windows installation with a recoverable backup. Record the outcome
+in `M30_2_REPORT.md`.

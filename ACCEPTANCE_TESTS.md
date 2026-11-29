@@ -1630,6 +1630,27 @@ token sequence and protected expressive spacing on the novel
 (AT-TEXT-07/08). Exercise the approved textual review notice and native save
 flow with a simulated response (AT-UI-POLISH-01 and AT-TEXTPROD-01/02).
 
+## M30.1 — Windows x64 release candidate v0.19.0
+
+- **AT-RC-01 — Version and package integrity.** Check the executable's x64
+  architecture, file and product versions, both ZIPs, hashes, source receipt,
+  bundled license texts, and the absence of private or diagnostic artifacts.
+- **AT-RC-02 — Portable runtime and isolation.** Launch the extracted binary
+  from a directory outside the checkout. Render a synthetic PDF and verify the
+  native dependencies' provenance and the PDF worker's process isolation.
+- **AT-RC-03 — Native annotations.** Create a native annotation, save and
+  reopen the PDF. Verify its native subtype and unchanged page text.
+- **AT-RC-04 — Review profiles.** Open the packaged review dialog and select
+  both profiles. Verify both embedded prompt resources. Keep OpenAI requests
+  outside the candidate test.
+
+The user confirmed that the Windows x64 candidate passed their manual
+smoke test. See `M30_1_REPORT.md` for the detailed results and the accepted
+AT-RC-03 limitation for the attachment fixture with an explicit `/PageMode`.
+M29.2 is deferred and the full suite was not rerun. Clean Windows 11
+qualification, additional DPI checks and manual Acrobat and InDesign
+interoperability checks remain unperformed for this build.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

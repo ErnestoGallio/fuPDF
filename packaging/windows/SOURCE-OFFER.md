@@ -3,12 +3,16 @@
 La procedura riguarda fuPDF portabile con CPython 3.14.10 e CRT
 Microsoft di sistema. Gli otto archivi upstream verificati in M22.6e
 e i loro SHA-256 costituiscono la base dello staging.
+Il set v0.19.0 aggiunge gli archivi sorgente di fontTools 4.69.1 e pypdf
+7.2.0, verificati con gli SHA-256 pubblicati su PyPI.
 
 Nel pacchetto di release, RELEASE-SOURCE.json identifica il commit,
 il tree e l'hash dell'archivio fuPDF da cui è stata eseguita la build.
 RELEASE-ASSETS.json, allegato nella stessa pagina, abbina per hash la
-ricevuta e i due ZIP. Per confronto, lo ZIP locale M22.6f contiene
-BUILD-SOURCE.json e uno snapshot del working tree della candidata.
+ricevuta e i due ZIP. Per la candidata locale M30.1, BUILD-SOURCE.json
+registra il commit di base e l'hash dello snapshot effettivamente compilato,
+che comprende le modifiche di versione e packaging del working tree.
+RELEASE-ASSETS.json abbina la ricevuta locale ai due ZIP.
 
 Per ripetere la build, estrarre l'archivio applicativo indicato nella
 ricevuta e usare la cartella app. Creare il venv Windows
@@ -67,7 +71,7 @@ di output nuova:
 
 ```powershell
 $commit = '<SHA Git pubblico di 40 cifre>'
-& .\.venv\Scripts\python.exe -I -B packaging/windows/stage_source_archives.py --cache tmp/m226c-sources --cache tmp/m226e --output tmp/release-sources --release-commit $commit
+& .\.venv\Scripts\python.exe -I -B packaging/windows/stage_source_archives.py --cache tmp/m226c-sources --cache tmp/m226e --cache tmp/fupdf-upstream --output tmp/release-sources --release-commit $commit
 ```
 
 Verificare con `Get-FileHash -Algorithm SHA256` l'archivio applicativo

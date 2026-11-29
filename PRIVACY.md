@@ -1,6 +1,6 @@
 # Privacy
 
-Questa informativa descrive il comportamento di fuPDF v0.18.0.
+Questa informativa descrive il comportamento di fuPDF v0.19.0.
 
 ## Lettura e annotazione locale
 
