@@ -31,6 +31,7 @@ from .save_validation import Ref, _parse
 from .selective_note_evidence import scan_note_geometry
 from .sticky_note_adapter import NOTE_AUTHOR, note_target
 from .structured_text import extract_page
+from .unicode_resolver import UnicodeResolver
 
 
 def _invalid():
@@ -43,6 +44,32 @@ def _changed():
 
 def _manifest_hash(manifest):
     return sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
+def prepare_textual_document(frozen, extraction_id: str, policy: BatchPolicy, *, session_id: str | None = None,
+                             pages: range | None = None, geometry_mode="selective"):
+    """Prepare bound readings inside the snapshot owner's synchronous request."""
+    started = perf_counter()
+    resolver = UnicodeResolver()
+    try:
+        scan = scan_note_geometry(frozen, mode=geometry_mode, unicode_resolver=resolver)
+        recovery_metrics = resolver.metrics()
+    finally:
+        resolver.clear()
+    contexts = []
+    for i in range(frozen.page_count):
+        extract_page(frozen, i, capture=contexts)
+    source = reconstruct_projected(project_notes(scan.pages, scan.diagnostics, policy=EDITORIAL_POLICY),
+                                   tuple(contexts), layout=True)
+    classified = classify_editorial(source)
+    prepared = perf_counter()
+    batches = build_editorial_batches(classified, extraction_id, policy, session_id=session_id,
+                                      unicode_readings=resolver.readings,
+                                      unicode_timing=recovery_metrics["milliseconds"],
+                                      pages=pages if pages is not None and len(pages) < frozen.page_count else None)
+    packed = perf_counter()
+    return scan, batches, recovery_metrics, {"preparation": (prepared-started)*1000,
+                                              "packing": (packed-prepared)*1000}
 
 
 def _base_signature(page):
@@ -182,22 +209,10 @@ class TextualReviewWorker:
             if type(first) is not int or type(last) is not int or not 0 <= first <= last < self.snapshot.page_count:
                 raise _invalid()
             self.selected_pages = range(first + 1, last + 2)
-        started = perf_counter()
         with self._frozen() as frozen:
             self.order = tuple(frozen.page_xref(i) for i in range(frozen.page_count))
-            scan = scan_note_geometry(frozen)
-            contexts = []
-            for i in range(frozen.page_count):
-                extract_page(frozen, i, capture=contexts)
-            source = reconstruct_projected(project_notes(scan.pages, scan.diagnostics, policy=EDITORIAL_POLICY),
-                                           tuple(contexts), layout=True)
-            classified = classify_editorial(source)
-            prepared = perf_counter()
-            pages = self.selected_pages
-            batches = build_editorial_batches(classified, self.snapshot.sha256, policy,
-                                              session_id=self.snapshot.snapshot_id,
-                                              pages=pages if pages is not None and len(pages) < frozen.page_count
-                                              else None)
+            scan, batches, recovery_metrics, timing = prepare_textual_document(
+                frozen, self.snapshot.sha256, policy, session_id=self.snapshot.snapshot_id, pages=self.selected_pages)
             packed = perf_counter()
             self.geometry = EditorialGeometry(frozen, scan.pages)
             manifest = batches.manifest()
@@ -215,8 +230,8 @@ class TextualReviewWorker:
         return {"batches": len(batches.batches), "extraction": self.snapshot.sha256,
                 **({"payload_bytes": [len(batch.payload) for batch in batches.batches]}
                    if self.selected_pages is not None else {}),
-                "timing_ms": {"preparation": (prepared-started)*1000, "packing": (packed-prepared)*1000,
-                              "binding": (perf_counter()-packed)*1000}, "scan_raw_pages": scan.raw_pages,
+                "timing_ms": {**timing, "binding": (perf_counter()-packed)*1000}, "scan_raw_pages": scan.raw_pages,
+                "unicode": recovery_metrics,
                 "manifest_sha256": manifest_hash, "manifest_content_sha256": content_hash}
 
     def add(self, data):

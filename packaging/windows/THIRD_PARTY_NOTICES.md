@@ -27,6 +27,11 @@ non richieste dalle licenze.
 | PyInstaller | 6.22.3, bootloader e codice di avvio. Il testo incluso documenta GPLv2 o successiva con eccezione per il bundle e i file Apache 2.0. |
 | Font | Source Sans 3 3.052 e Courier Prime 3.018, SIL OFL 1.1, con gli avvisi in `_internal/pdf_annotator/assets/fonts`. |
 
+La configurazione M27.2 per la prossima compilazione include fontTools
+4.69.1 (MIT) e pypdf 7.2.0 (BSD-3-Clause), usati nel worker del resolver
+Unicode. Conservare `LICENSES/fontTools-4.69.1.txt`,
+`LICENSES/fontTools-4.69.1-external.txt` e `LICENSES/pypdf-7.2.0.txt`.
+
 ## Attribuzioni dei componenti incorporati
 
 I messaggi e le stringhe dei binari confermano riferimenti specifici a Brotli,

@@ -425,6 +425,15 @@ leave uncertain mappings intact, and recover only supported source readings.
 Local font evidence is optional. OCR, external requests and linguistic
 inference are outside this recovery scope.
 
+M27.2 recovers evidenced text inside the worker-owned review snapshot and
+expands U+FB00–U+FB06 before editorial normalization. The payload schema
+continues to carry plain text. Each recovery retains its native interval in
+the local ledger. Corrections may target whole glyphs and verified
+base-and-mark clusters. Unresolved U+FFFD and explicitly mapped private-use
+characters retain their native readings. Textual review can optionally
+archive bounded proposal fields in a separate local file for that job.
+The option is off by default and does not add provider requests.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

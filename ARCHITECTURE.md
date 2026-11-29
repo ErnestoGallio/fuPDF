@@ -924,6 +924,30 @@ unrepresentable. Hold the projection and any font evidence in the owning
 worker for the lifetime of the snapshot. Acquire additional source evidence
 on anomalous pages only. See `M27_1_REPORT.md` for measured costs and open gates.
 
+### M27.2 Unicode projection and proposals
+
+On the existing snapshot owner, the M26.1 pre-read finds unresolved Unicode
+and known presentation ligatures. Reuse RAWDICT where the note pass already
+needs it and acquire additional evidence only on flagged pages. Resolve
+scoped fonts and CID mappings through the owning MuPDF document, using
+pypdf to tokenize bounded content streams. Use fontTools lazily on relevant
+embedded programs. Cache program evidence and positive and negative
+decisions for that snapshot's preparation, then release the parser data.
+
+Preserve note ownership, line geometry and reconstruction identities on the
+native branch. Apply the sparse Unicode projection to the bound body and
+note readings before editorial normalization and packing. Use typed
+replacement evidence on the existing ledger. An atom may not be split by a
+packing boundary or by a correction endpoint. The localizer verifies the
+sent text and native range, deduplicates native geometry and admits a
+recovered mark without its own quad only with the proven base in the
+target. Unverified ranges retain the existing refusal paths.
+
+When explicitly enabled for a textual job, archive sanitized proposal
+fields separately from the overall report. Bind rows to the exact job,
+snapshot, extraction, batch digest and slot. The artifact is local and
+retains proposals even when localization or application rejects them.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

@@ -936,10 +936,12 @@ compare embedded and optional local font evidence, and measure the selective
 path. Target AT-UNICODE-01–04. Keep the prototype and fixtures under
 `tmp/m27_1/` and deliver `M27_1_REPORT.md`. Leave the audit uncommitted.
 
-### M27.2 — Proposed resolver gate
+### M27.2 — Unicode resolver in textual review
 
-Requires explicit authorization. Use the M27.1 evidence to choose a bounded
-reader and validate the reversible projection against the existing review
-pipeline. Require safe whole-glyph localization, unchanged native text and
-geometry, and measured overhead on anomalous and clean documents before
-considering production use.
+Consolidate M27.1 separately. Integrate bounded binding and embedded-font
+recovery into the review snapshot, then project verified readings through
+the ledger before editorial normalization. Add the optional local
+proposal archive. Target AT-UNICODE-05–09 and repeat relevant textual
+application tests using simulated replies. Preserve native streams and
+whole-glyph geometry. Deliver `M27_2_REPORT.md`, leave the implementation
+uncommitted, and keep paid review and Adobe checks separate.

@@ -187,7 +187,8 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
         source = Path(entry["source"]).resolve()
         if len(path.parts) == 1:
             allowed = {base / path.name, base / "DLLs" / path.name}
-        elif path.parts[0] in {"PySide6", "shiboken6", "pymupdf"}:
+        elif path.parts[0] in {"PySide6", "shiboken6", "pymupdf"} or (
+                path.parts[0] == "fontTools" and path.suffix.lower() == ".pyd"):
             allowed = {site / path}
         else:
             allowed = set()
@@ -224,6 +225,7 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
         "zstd-1.5.7.txt", "Expat-2.9.0.txt", "mpdecimal-2.5.1.txt", "MuPDF-1.28.2.txt",
         "MuPDF-1.28.2-vendored-notices.txt", "QtBase-6.11.2-vendored-notices.txt",
         "MuPDF-1.28.2-font-notices.txt",
+        "fontTools-4.69.1.txt", "fontTools-4.69.1-external.txt", "pypdf-7.2.0.txt",
     )
     notices = {
         Path("LICENSE"): root / "LICENSE",

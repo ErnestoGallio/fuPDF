@@ -23,7 +23,9 @@ a = Analysis(
             "pdf_annotator/services/review_contract"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/textual_prompt.txt"),
             "pdf_annotator/services/review_contract")],
-    hiddenimports=[],
+    # TTFont discovers its sfnt table classes using table tags at runtime.
+    hiddenimports=["fontTools.ttLib.tables._c_m_a_p", "fontTools.ttLib.tables._p_o_s_t",
+                   "fontTools.ttLib.tables._m_a_x_p", "fontTools.ttLib.tables.G_S_U_B_"],
     hookspath=[],
     runtime_hooks=[str(ROOT / "packaging/windows/windowed_logging.py")],
     excludes=["tests", "pdf_annotator.spikes", "pdf_annotator.worker.process"],

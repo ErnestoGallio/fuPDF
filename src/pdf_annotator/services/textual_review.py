@@ -14,6 +14,7 @@ from ..domain.serialization import command_from_payload
 from .review_store import write_json
 from .review_worker import ReviewWorkerError
 from .textual_provider import TextualProviderReview
+from .textual_proposal_archive import FILENAME, TextualProposalArchive
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +134,8 @@ async def run_textual(scheduler, job, simulator: Simulator | None, submit, first
     error = None
     prepared, plan, rows = {}, {}, []
     provider = None
+    archive = TextualProposalArchive(job._transport) if job.settings.archive_textual_proposals else None
+    slots = 0
     binding = {}
     timing = {}
     worker, stop = job._worker, job._cancel.is_set
@@ -176,7 +179,14 @@ async def run_textual(scheduler, job, simulator: Simulator | None, submit, first
                 if not isinstance(reply, TextualReply):
                     raise ValueError("Expected a bound textual batch reply")
                 if reply.proposals:
-                    await request("add", batch=reply.batch, sha256=reply.sha256, proposals=list(reply.proposals))
+                    saved = archive.remember(reply, slots) if archive is not None else None
+                    try:
+                        await request("add", batch=reply.batch, sha256=reply.sha256, proposals=list(reply.proposals))
+                    except ReviewWorkerError:
+                        if saved is not None:
+                            archive.mark_uncollected(saved)
+                        raise
+                    slots += len(reply.proposals)
         plan = await request("plan")
         rows = plan["outcomes"]
         timing["localization_and_plan"] = (perf_counter() - localization_started) * 1000
@@ -223,6 +233,12 @@ async def run_textual(scheduler, job, simulator: Simulator | None, submit, first
             result["status"] = "partial"
     try:
         job.store.directory.mkdir(parents=True, exist_ok=True)
+        if archive is not None:
+            try:
+                archive.write(job, prepared, rows, provider.replies if provider is not None else (), binding)
+                result["proposal_archive"] = FILENAME
+            except (OSError, ValueError):
+                result["proposal_archive_error"] = "persistence_failed"
         write_json(job.store.directory / "textual_report.json", result)
     except OSError:
         result["archive_error"] = "persistence_failed"

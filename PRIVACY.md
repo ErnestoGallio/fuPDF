@@ -63,6 +63,16 @@ durante l'analisi sono in una cartella di lavoro temporanea. FuPDF li rilascia
 quando termina di usarli, per esempio alla chiusura regolare della scheda.
 Un'interruzione può lasciare temporanei residui.
 
+La casella **Conserva le proposte nell’archivio locale** è facoltativa e
+disattivata al prossimo avvio di una revisione testuale. Quando selezionata,
+`textual_proposals.json` conserva i campi delle proposte ammesse dai limiti
+del job, anche se poi rifiutate. Il file contiene estratti di testo
+potenzialmente riservati. Copie PDF, prompt, payload completi, risposte HTTP
+e credenziali restano fuori da questo file. Apri la cartella dal comando
+**Apri archivio**. Il file rimane sul dispositivo finché lo elimini.
+Al termine del job puoi eliminare solo `textual_proposals.json`, oppure
+rimuovere tutto il job con la procedura qui sotto.
+
 I log diagnostici generali della versione portabile senza console sono
 separati, normalmente in `%LOCALAPPDATA%\fuPDF\logs`. Se la cartella non
 è disponibile, fuPDF usa la directory temporanea dell'utente. I log possono

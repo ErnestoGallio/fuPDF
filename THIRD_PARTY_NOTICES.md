@@ -29,6 +29,13 @@ La revisione IA usa la libreria standard Python per HTTPS. Il bundle non
 contiene un SDK Python OpenAI. PySide6 Addons fa parte delle dipendenze del
 wheel PySide6, mentre il candidato contiene i moduli Qt elencati sopra.
 
+M27.2 aggiunge fontTools 4.69.1 (MIT) e pypdf 7.2.0 (BSD-3-Clause) al
+runtime previsto per il recupero Unicode. I termini sono permissivi e
+compatibili con AGPLv3 con conservazione degli avvisi.
+[fontTools](LICENSES/fontTools-4.69.1.txt) ·
+[Attribuzioni fontTools](LICENSES/fontTools-4.69.1-external.txt) ·
+[pypdf](LICENSES/pypdf-7.2.0.txt)
+
 Nell'ambiente di build, altgraph 0.17.5, pefile 2024.8.26 e setuptools 84.2.1
 hanno testi MIT. Pywin32-ctypes 0.2.3 usa BSD-3-Clause e packaging 26.3 offre
 Apache-2.0 oppure BSD-2-Clause. Il testo del wheel `pyinstaller-hooks-contrib`

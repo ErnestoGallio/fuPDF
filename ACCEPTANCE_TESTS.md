@@ -1534,6 +1534,35 @@ font parsing, candidate construction, projection and cache behavior on
 Development, Testoa and a clean PDF. The audit never changes the production
 review route or the PDFs under analysis.
 
+## M27.2 — Textual Unicode recovery
+
+**AT-UNICODE-05 — Verified projection.** Compare all eight PDFs to the
+M27.1 oracle, including complete versus selective acquisition. Recover
+15 Testoa and 1,141 Development replacements, expand the 22 standard
+ligatures and conserve all six explicitly mapped PUA. Confirm byte
+equality on PDFs without changes, and preserve “quel tipi” in Testoa.
+
+**AT-UNICODE-06 — Conservative fallback.** Exercise extended ligatures,
+script and context matching, same GID in distinct resources, remapped
+CIDToGIDMap, ambiguous and unsupported rules, malformed fonts and bounded
+decompression. Leave unproved conversions unresolved.
+
+**AT-UNICODE-07 — Whole-glyph localization and native application.** Replay
+simulated proposals through the production route and verify provenance,
+valid target boundaries, one quad per glyph, whole-cluster mark geometry,
+round-trip saved annotations and undo/redo. Require explicit rejection of
+unrepresentable partial glyph/mark edits and unresolved Unicode. Perform
+Adobe gates separately.
+
+**AT-UNICODE-08 — Selective costs.** Measure detection, binding, font parsing,
+cache behavior, projection, complete preparation and peak working set
+on both anomalous and clean PDFs, separating offline prototype costs.
+
+**AT-UNICODE-09 — Opt-in local proposal diagnostics.** Verify absent by
+default, exact job/batch/slot matching, rejected and malformed proposals,
+no credential or HTTP-envelope data, bounded atomic persistence and
+access through the existing archive.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

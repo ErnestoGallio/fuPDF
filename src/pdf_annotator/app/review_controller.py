@@ -148,12 +148,13 @@ class ReviewController(QObject):
         return session.worker
 
     def start(self, document_id: str, *, profile: str, first: int, last: int,
-              context: dict[str, str], model: str = DEFAULT_MODEL) -> bool:
+              context: dict[str, str], model: str = DEFAULT_MODEL, archive_textual_proposals: bool = False) -> bool:
         session = self.manager.sessions.get(document_id)
         if session is None or not 0 <= first <= last < session.page_count:
             return False
         try:
-            settings = (ReviewSettings(profile=profile, model=model, max_output_tokens=TEXTUAL_OUTPUT_TOKENS)
+            settings = (ReviewSettings(profile=profile, model=model, max_output_tokens=TEXTUAL_OUTPUT_TOKENS,
+                                       archive_textual_proposals=archive_textual_proposals)
                         if profile == TEXTUAL_PROMPT_PROFILE else ReviewSettings(profile=profile, model=model))
         except ValueError:
             self.errors[document_id] = "Modello o profilo di revisione non valido."

@@ -11,6 +11,7 @@ from typing import Iterator, Literal, Protocol
 from unicodedata import category, normalize
 
 from .editorial_batches import EditorialBatchSet, _boundaries
+from .editorial_unicode import STANDARD_LIGATURES, UNICODE_READING
 from .geometry import PageBounds, PdfPoint, PdfQuad
 from .note_evidence import NativeLine
 from .normalization_ledger import NativeOriginResolver, NativeRange, TextRange, validate_ledger
@@ -170,6 +171,10 @@ class EditorialLocalizer:
         self.sources=self.ledger.sources
         self.resolver=NativeOriginResolver(self.ledger)
         self.geometry=geometry
+        self._recovered_marks = {
+            (r.page,r.block,r.line,r.offset): r
+            for r in self.ledger.unicode_readings.values() if r.cluster_base is not None
+        }
         self._decoded={}
         self._clusters=lru_cache(maxsize=128)(_graphemes)
 
@@ -239,8 +244,8 @@ class EditorialLocalizer:
             return finish('extraction_artifact','unresolved_unicode')
         try:
             if proposal.action=='insert':
-                left=self._native(TextRange(query.unit,query.start-1,query.start),text[a-1:a])[0] if a else ()
-                right=self._native(TextRange(query.unit,query.start,query.start+1),text[a:a+1])[0] if a<len(text) else ()
+                left=self._edge_native(query,text,a,-1) if a else ()
+                right=self._edge_native(query,text,a,1) if a<len(text) else ()
                 native=left+right
             else:
                 native,synthetic=self._native(query,text[a:b])
@@ -274,6 +279,22 @@ class EditorialLocalizer:
     def _key(self,target) -> str:
         return sha256(repr((self.document_id,self.extraction_id,target)).encode()).hexdigest()
 
+    def _edge_native(self, query: TextRange, text: str, at: int, direction: int) -> tuple[NativeRange, ...]:
+        a,b = (at-1,at) if direction < 0 else (at,at+1)
+        base = query.start-at
+        [part] = self.resolver.origins(TextRange(query.unit,base+a,base+b))
+        if part.partial_replacement:
+            proof = next((self.ledger.unicode_readings[i] for i in part.operations if i in self.ledger.unicode_readings),None)
+            if proof is None:
+                raise ValueError("unverified partial replacement")
+            if direction < 0:
+                a = at-len(proof.text)
+            else:
+                b = at+len(proof.text)
+            if not 0 <= a < b <= len(text):
+                raise ValueError("partial editorial glyph")
+        return self._native(TextRange(query.unit,base+a,base+b),text[a:b])[0]
+
     def _native(self,span: TextRange,text: str) -> tuple[tuple[NativeRange,...],bool]:
         native=[]
         synthetic=False
@@ -288,11 +309,25 @@ class EditorialLocalizer:
                     raise ValueError('unknown synthetic contribution')
                 synthetic=True
                 continue
-            if c.synthetic or len(c.native)!=1 or any(self.ledger.operations[i-1].mode=='replace' for i in c.operations):
+            if c.synthetic or len(c.native)!=1 or c.partial_replacement:
                 raise ValueError('non invertible contribution')
             n,=c.native
             source=self.sources[n.page]
-            if n.text_source!=source.text_source or n.block is None or n.line is None or source.text[n.start:n.end]!=expected:
+            if n.text_source!=source.text_source or n.block is None or n.line is None:
+                raise ValueError('native text mismatch')
+            replacements = [self.ledger.operations[i-1] for i in c.operations if self.ledger.operations[i-1].mode=='replace']
+            if replacements:
+                if len(replacements) != 1:
+                    raise ValueError("multiple replacements")
+                op, = replacements
+                proof = self.ledger.unicode_readings.get(op.id)
+                if (op.kind != UNICODE_READING or proof is None or op.generated != expected or proof.text != expected
+                        or (proof.page,proof.block,proof.line,proof.offset) != (n.page,n.block,n.line,n.start)
+                        or n.end != n.start+1 or proof.source != source.text[n.start:n.end]
+                        or (proof.source == "\ufffd" and (proof.glyph is None or not proof.glyph.rules))
+                        or (proof.source != "\ufffd" and STANDARD_LIGATURES.get(proof.source) != proof.text)):
+                    raise ValueError("invalid Unicode evidence")
+            elif source.text[n.start:n.end]!=expected:
                 raise ValueError('native text mismatch')
             native.append(n)
         if cursor!=span.end:
@@ -313,7 +348,17 @@ class EditorialLocalizer:
         return line,bounds
 
     def _native_boundaries(self,line):
-        return frozenset(self._clusters(line.text))
+        edges = self._clusters(line.text)
+        if not self._recovered_marks or "\ufffd" not in line.text:
+            return edges
+        return tuple(i for i in edges if self._mark(line,i) is None)
+
+    def _mark(self,line,i):
+        if not 0 < i < len(line.text) or line.text[i] != "\ufffd":
+            return None
+        offset = line.native_start+i
+        proof = self._recovered_marks.get((line.page,line.block,line.line,offset))
+        return proof if proof is not None and proof.cluster_base == offset-1 and category(proof.text).startswith("M") else None
 
     def _quads(self,n: NativeRange) -> tuple[PdfQuad,...]:
         line,bounds=self._line(n)
@@ -328,7 +373,7 @@ class EditorialLocalizer:
             char=line.text[i]
             quad=self._quad(line.quads[i],bounds)
             if quad is None:
-                if char.isspace() or cluster_has_quad and category(char).startswith('M'):
+                if char.isspace() or cluster_has_quad and (category(char).startswith('M') or self._mark(line,i)):
                     continue
                 raise GeometryUnavailable('missing_character_quad')
             if not char.isspace(): cluster_has_quad=True
@@ -369,7 +414,7 @@ class EditorialLocalizer:
         try:
             line,_=self._line(n)
             offset=position-line.native_start
-            edges=self._clusters(line.text)
+            edges=self._native_boundaries(line)
             if not line.horizontal or offset not in edges:
                 raise GeometryUnavailable('unsupported_caret_cluster_or_direction')
             i=edges.index(offset)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
@@ -144,6 +144,9 @@ class ReviewDialog(QDialog):
             field.setTabChangesFocus(True)
             self.context[key] = field
             form.addRow(label, field)
+        self.archive_proposals = QCheckBox("Conserva le proposte nell’archivio locale", self.configuration)
+        self.archive_proposals.setToolTip("Salva il testo delle proposte di questa revisione, anche se rifiutate.")
+        form.addRow(self.archive_proposals)
         layout.addWidget(self.configuration)
         self.notice = QLabel(self)
         self.notice.setWordWrap(True)
@@ -257,6 +260,7 @@ class ReviewDialog(QDialog):
             self.batches.clear()
             self.page_mode.setCurrentIndex(0)
             self.profile.setCurrentIndex(self.profile.findData(DEFAULT_PROMPT_PROFILE))
+            self.archive_proposals.setChecked(False)
             self.model.setCurrentIndex(self.model.findData(DEFAULT_MODEL))
             for field in self.context.values():
                 field.clear()
@@ -309,8 +313,12 @@ class ReviewDialog(QDialog):
         first = 0 if whole else self.first_page.value() - 1
         last = self.last_page.maximum() - 1 if whole else self.last_page.value() - 1
         editorial = {name: field.toPlainText() for name, field in self.context.items() if field.toPlainText().strip()}
-        self.controller.start(self.document_id, profile=self.profile.currentData(), first=first, last=last,
-                              context=editorial, model=self.model.currentData())
+        profile = self.profile.currentData()
+        if self.controller.start(self.document_id, profile=profile, first=first, last=last,
+                                 context=editorial, model=self.model.currentData(),
+                                 archive_textual_proposals=(profile == TEXTUAL_PROMPT_PROFILE
+                                                            and self.archive_proposals.isChecked())):
+            self.archive_proposals.setChecked(False)
 
     def _selected_batches(self) -> tuple[str, ...]:
         return tuple(self.batches.item(index).data(Qt.ItemDataRole.UserRole)
@@ -373,7 +381,9 @@ class ReviewDialog(QDialog):
                               entry.title if entry is not None else "Documento chiuso")
         self.configuration.setVisible(ready and not running)
         self.notice.setVisible(ready and not running)
-        self.notice.setText(TEXTUAL_NOTICE if self.profile.currentData() == TEXTUAL_PROMPT_PROFILE else MULTIMODAL_NOTICE)
+        textual_setup = self.profile.currentData() == TEXTUAL_PROMPT_PROFILE
+        self.notice.setText(TEXTUAL_NOTICE if textual_setup else MULTIMODAL_NOTICE)
+        self.archive_proposals.setVisible(textual_setup)
         self.limits.setVisible(limits)
         self.configuration.layout().labelForField(self.limits).setVisible(limits)
         self.start_button.setVisible(ready and not running)
@@ -398,7 +408,7 @@ class ReviewDialog(QDialog):
                 error = report.get("error")
                 if error:
                     state += " · " + DIAGNOSTICS.get(error, "La revisione richiede attenzione.")
-                if report.get("archive_error"):
+                if report.get("archive_error") or report.get("proposal_archive_error"):
                     state += " · " + DIAGNOSTICS["persistence_failed"]
                 application = report.get("application", {})
                 if application.get("status") in ("interrupted", "failed"):

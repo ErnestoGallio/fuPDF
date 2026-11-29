@@ -6,10 +6,12 @@ from copy import copy
 from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 import re
+from time import perf_counter
 from typing import Iterator
 
 from .editorial_classification import EditorialClassification, EditorialElement
 from .editorial_text import EditorialNormalizer, record_readings
+from .editorial_unicode import UNICODE_READING, UnicodeReading
 from .normalization_ledger import NormalizationLedger, TextRange
 from .normalization_trace import _Writer
 from .structured_text import canonical_json
@@ -73,6 +75,10 @@ class EditorialBatchSet:
         }
         if self.unresolved_unicode:
             data["unresolved_unicode"] = self.unresolved_unicode
+        if self.ledger.unicode_readings:
+            records = [(i, asdict(r)) for i, r in sorted(self.ledger.unicode_readings.items())]
+            data["unicode_recovery"] = {"count": len(records),
+                                        "sha256_utf8": sha256(canonical_json(records).encode()).hexdigest()}
         return data
 
     def ledger_range(self, item_id: str, start: int, end: int) -> TextRange:
@@ -108,6 +114,19 @@ class _Reading:
     lanes: tuple[tuple[int, int, int], ...]
     references: tuple[tuple[int, int, str], ...] = ()
     source_copies: tuple[tuple[int, int, int], ...] = ()
+    source_anchor: int | None = None
+    # Each tuple binds a one-slot source to the complete projected span.
+    unicode_spans: tuple[tuple[int, int, int], ...] = ()
+    atomic: tuple[tuple[int, int], ...] = ()
+
+    def projected_offset(self, offset: int) -> int:
+        return offset + sum(b-a-1 for old, a, b in self.unicode_spans if old < offset)
+
+    def original_offset(self, offset: int) -> int:
+        if self.source_anchor is None:
+            return offset
+        return self.source_anchor + offset - sum(max(0, min(offset, b) - a - 1)
+                                                   for _, a, b in self.unicode_spans)
 
     def entry(self, start: int, end: int, part: int = 1, *, fragment: bool = False) -> _Entry:
         key = self.id if part == 1 else f"{self.id}.{part}"
@@ -131,6 +150,7 @@ class _Reading:
             ranges = [(max(a,start)-a+old,min(b,end)-a+old) for a,b,old in self.source_copies
                       if a<end and start<b]
             source_range = (ranges[0][0],ranges[-1][1]) if ranges else (self.offset+start,self.offset+end)
+            source_range = tuple(self.original_offset(p) for p in source_range)
         unknown = tuple(m.start() for m in re.finditer("\ufffd",data["text"])) if "\ufffd" in data["text"] else ()
         return _Entry(key, origin, canonical_json(data).encode("utf-8"), refs, role, source_range,unknown)
 
@@ -238,6 +258,8 @@ def _safe_boundaries(reading: _Reading) -> tuple[list[int], list[int], list[int]
     # be safe grapheme boundaries according to the same Unicode version.
     blocked = set()
     for a, b, _ in reading.references:
+        blocked.update(range(a + 1, b))
+    for a, b in reading.atomic:
         blocked.update(range(a + 1, b))
     graphemes = [p for p in graphemes if p not in blocked]
     safe = set(graphemes)
@@ -356,17 +378,102 @@ def _native_spans(element: EditorialElement, start: int, end: int) -> Iterator[t
                 yield n.page, a, b
 
 
+def _unicode_sites(reading: _Reading, recovery: dict[int, tuple[UnicodeReading, ...]],
+                   offsets: dict[int, tuple[int, ...]]) -> dict[int, UnicodeReading]:
+    if not any(page in recovery for page, _, _ in reading.lanes):
+        return {}
+    if reading.element.role == "note":
+        ranges = ((owned.source, a) for owned, (_, a, _) in zip(reading.element.note_intervals, reading.lanes, strict=True))
+    else:
+        ranges = ((n, c.output.start-reading.offset) for c in reading.element.provenance.contributions
+                  if len(c.native) == 1 and not c.synthetic and not c.unresolved for n in c.native
+                  if n.end-n.start == c.output.end-c.output.start)
+    result = {}
+    for native, into in ranges:
+        page_offsets = offsets.get(native.page, ())
+        for proof in recovery.get(native.page, ())[bisect_left(page_offsets, native.start):
+                                                     bisect_left(page_offsets, native.end)]:
+            p = into + proof.offset - native.start
+            if (0 <= p < len(reading.text) and reading.text[p] == proof.source
+                    and (getattr(native, "block", None) is None or
+                         (native.block, native.line) == (proof.block, proof.line))):
+                result[p] = proof
+    return result
+
+
+def _project_unicode(ledger: NormalizationLedger, readings: list[_Reading],
+                     recovery: dict[int, tuple[UnicodeReading, ...]]) -> tuple[NormalizationLedger, list[_Reading]]:
+    if not recovery:
+        return ledger, readings
+    offsets = {page: tuple(row.offset for row in values) for page, values in recovery.items()}
+    sites = {r.id: found for r in readings if (found := _unicode_sites(r, recovery, offsets))}
+    if not sites:
+        return ledger, readings
+    ledger = copy(ledger)
+    for name in ("units", "stages", "operations", "unicode_readings"):
+        setattr(ledger, name, getattr(ledger, name).copy())
+    stage, sink = "m27:unicode-reading", "m27:unicode-reading:unused"
+    by_unit = defaultdict(list)
+    for reading in readings:
+        if reading.id in sites:
+            by_unit[reading.unit].append(reading)
+    ledger.unit(sink, "reading_slice_complement", "")
+    ledger.stage(stage, "m27.unicode_reading", inputs=tuple(by_unit),
+                 outputs=(sink, *(f"{stage}:{identity}" for identity in sites)))
+    skipped = _Writer(ledger, stage, sink)
+    result = {}
+    for unit, items in by_unit.items():
+        end = 0
+        for reading in sorted(items, key=lambda r: r.offset):
+            start = reading.offset
+            skipped.remove(unit, end, start, "outside_unicode_view", excluded=True)
+            identity = f"{stage}:{reading.id}"
+            writer = _Writer(ledger, stage, identity)
+            pieces, spans = [], []
+            cursor = 0
+            for offset, proof in sorted(sites[reading.id].items()):
+                writer.copy(unit, start+cursor, start+offset)
+                a, b = writer.cursor, writer.cursor + len(proof.text)
+                ledger.emit(stage, UNICODE_READING, (TextRange(unit, start+offset, start+offset+1),),
+                            TextRange(identity, a, b), "replace", generated=proof.text)
+                ledger.unicode_readings[len(ledger.operations)] = proof
+                writer.cursor = b
+                pieces.extend((reading.text[cursor:offset], proof.text))
+                spans.append((offset, a, b))
+                cursor = offset+1
+            end = start+len(reading.text)
+            writer.copy(unit, start+cursor, end)
+            pieces.append(reading.text[cursor:])
+            text = "".join(pieces)
+            ledger.unit(identity, "editorial_unicode_reading", text)
+            projected = replace(reading, text=text, unit=identity, offset=0,
+                                source_anchor=start, unicode_spans=tuple(spans),
+                                atomic=tuple((a,b) for _,a,b in spans if b-a > 1))
+            map_offset = projected.projected_offset
+            result[reading.id] = replace(projected,
+                                         lanes=tuple((p,map_offset(a),map_offset(b)) for p,a,b in reading.lanes),
+                                         references=tuple((map_offset(a),map_offset(b),n) for a,b,n in reading.references))
+        skipped.remove(unit, end, ledger.units[unit].length, "outside_unicode_view", excluded=True)
+    return ledger, [result.get(r.id, r) for r in readings]
+
+
 def _normalized_readings(ledger: NormalizationLedger, readings: list[_Reading],
-                         uncertain: dict[int, list[tuple[int, int]]]) -> tuple[
+                         uncertain: dict[int, list[tuple[int, int]]],
+                         recovery: dict[int, tuple[UnicodeReading, ...]], timing: dict | None) -> tuple[
     NormalizationLedger, list[_Reading],
 ]:
+    original = readings
+    started = perf_counter()
+    ledger, readings = _project_unicode(ledger, original, recovery)
+    if timing is not None:
+        timing["projection"] = (perf_counter()-started)*1000
     normalizer = EditorialNormalizer(ledger)
     changed = {}
-    for reading in readings:
-        start,end = reading.offset,reading.offset+len(reading.text)
-        protected = [(a,b) for a,b,_ in reading.references]
+    for raw, reading in zip(original, readings, strict=True):
+        start,end = raw.offset,raw.offset+len(raw.text)
+        protected = [(a,b) for a,b,_ in raw.references]
         if reading.element.role == "note":
-            separators = tuple((b,c) for (_,_,b),(_,c,_) in zip(reading.lanes,reading.lanes[1:]) if b<c)
+            separators = [(b,c) for (_,_,b),(_,c,_) in zip(raw.lanes,raw.lanes[1:]) if b<c]
         else:
             separators = []
             for c in reading.element.provenance.contributions:
@@ -379,7 +486,13 @@ def _normalized_readings(ledger: NormalizationLedger, readings: list[_Reading],
                         if a<n.end and n.start<b:
                             delta = c.output.start-n.start-start
                             protected.append((delta+max(a,n.start),delta+min(b,n.end)))
-        edits = normalizer.edits(reading.text,TextRange(reading.unit,start,end),tuple(separators),tuple(protected))
+        if reading.unicode_spans:
+            map_offset = reading.projected_offset
+            separators = [(map_offset(a),map_offset(b)) for a,b in separators]
+            protected = [(map_offset(a),map_offset(b)) for a,b in protected]
+            protected.extend((a,b) for _,a,b in reading.unicode_spans)
+        span = TextRange(reading.unit,reading.offset,reading.offset+len(reading.text))
+        edits = normalizer.edits(reading.text,span,tuple(separators),tuple(protected))
         if edits.removed:
             changed[reading.id] = (reading.text,edits)
     ledger,normalized = record_readings(ledger,changed)
@@ -394,14 +507,17 @@ def _normalized_readings(ledger: NormalizationLedger, readings: list[_Reading],
                           if boundaries[a]<boundaries[b])
             refs = tuple((boundaries[a],boundaries[b],n) for a,b,n in reading.references)
             reading = replace(reading,text=normalized[reading.id],unit=f"m26:payload-reading:{reading.id}",offset=0,
-                              lanes=lanes,references=refs,source_copies=edits.copies(len(reading.text)))
+                              lanes=lanes,references=refs,source_copies=edits.copies(len(reading.text)),
+                              atomic=tuple((edits.map_offset(a),edits.map_offset(b)) for a,b in reading.atomic))
         result.append(reading)
     return ledger,result
 
 
 def build_editorial_batches(classified: EditorialClassification, extraction_id: str,
                             policy: BatchPolicy = BatchPolicy(), *,
-                            session_id: str | None = None, pages: range | None = None) -> EditorialBatchSet:
+                            session_id: str | None = None, pages: range | None = None,
+                            unicode_readings: dict[int, tuple[UnicodeReading, ...]] | None = None,
+                            unicode_timing: dict | None = None) -> EditorialBatchSet:
     if not extraction_id or session_id == "":
         raise ValueError("Missing local session or extraction identity")
     note_elements = [e for e in classified.elements if e.role == "note"]
@@ -451,7 +567,8 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
     if placed_references != sum(map(len,references.values())):
         raise ValueError("A usable editorial reference crosses editorial views or has no readable block")
 
-    ledger,prepared = _normalized_readings(ledger,[*note_readings,*body_readings],uncertain)
+    ledger,prepared = _normalized_readings(ledger,[*note_readings,*body_readings],uncertain,unicode_readings or {},
+                                          unicode_timing)
     normalized_notes = prepared[:len(note_readings)]
     normalized_body = prepared[len(note_readings):]
     if pages is not None:

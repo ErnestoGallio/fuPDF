@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from .normalization_trace import PageNormalizationTrace
 
 from .note_evidence import TEXT_SOURCE
+from .editorial_unicode import UnicodeReading
 
 
 Mode = Literal["copy", "replace", "insert", "delete", "exclude"]
@@ -105,6 +106,7 @@ class Contribution:
     unresolved: tuple[str, ...] = ()
     context: tuple[TextRange, ...] = ()
     operations: tuple[int, ...] = ()
+    partial_replacement: bool = False
 
 
 class NormalizationLedger:
@@ -117,6 +119,7 @@ class NormalizationLedger:
         self.operations: list[LedgerOperation] = []
         self.page_units: dict[int, str] = {}
         self.paragraph_units: dict[int, str] = {}
+        self.unicode_readings: dict[int, UnicodeReading] = {}
 
     def stage(self, identity: str, phase: str, *, inputs: tuple[str, ...] = (),
               outputs: tuple[str, ...] = ()) -> None:
@@ -439,7 +442,8 @@ def _compose_origins(ledger: NormalizationLedger, span: TextRange,
                 parts = [p for inp in op.inputs for p in walk(inp,path+(query.unit,))]
                 result.append(Contribution(target,tuple(n for p in parts for n in p.native),
                     any(p.synthetic for p in parts),tuple(sorted({r for p in parts for r in p.unresolved})),
-                    op.context,tuple(dict.fromkeys(i for p in parts for i in p.operations))+(op.id,)))
+                    op.context,tuple(dict.fromkeys(i for p in parts for i in p.operations))+(op.id,),
+                    a != op.output.start or b != op.output.end or any(p.partial_replacement for p in parts)))
         _partition([(p.output.start-query.start,p.output.end-query.start) for p in result],query.end-query.start)
         return result
     return tuple(walk(span,()))

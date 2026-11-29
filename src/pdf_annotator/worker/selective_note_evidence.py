@@ -132,10 +132,12 @@ def _bound_raw_layouts(page: pymupdf.Page, light: PageEvidence) -> dict[LineKey,
     return matched
 
 
-def _hydrate_page(page: pymupdf.Page, light: PageEvidence, wanted: set[LineKey]) -> PageEvidence:
+def _hydrate_page(page: pymupdf.Page, light: PageEvidence, wanted: set[LineKey], receive=None) -> PageEvidence:
     matched = _bound_raw_layouts(page,light)
     if not wanted <= matched.keys():
         raise _ExtractionMismatch(f"DICT/RAWDICT line inventory mismatch on page {light.page}")
+    if receive is not None:
+        receive(page, light, matched)
     bounds = page_bounds(page)
     lines = tuple(
         replace(original, quads=_line_quads(matched[original.block,original.line], bounds), geometry_acquired=True)
@@ -145,7 +147,7 @@ def _hydrate_page(page: pymupdf.Page, light: PageEvidence, wanted: set[LineKey])
 
 
 def scan_note_geometry(
-    document: pymupdf.Document, *, mode: GeometryMode = "selective",
+    document: pymupdf.Document, *, mode: GeometryMode = "selective", unicode_resolver=None,
 ) -> NoteGeometryScan:
     """Acquire native evidence and run the existing detector on one PDF owner."""
     if mode not in ("selective", "full"):
@@ -164,9 +166,20 @@ def scan_note_geometry(
         start = perf_counter()
         hydrated = []
         for evidence in light:
+            recover = unicode_resolver is not None and unicode_resolver.detect(evidence)
             if evidence.page in wanted:
                 raw_pages += 1
-                evidence = _hydrate_page(document[evidence.page - 1], evidence, wanted[evidence.page])
+                evidence = _hydrate_page(document[evidence.page - 1], evidence, wanted[evidence.page],
+                                         unicode_resolver.collect if recover else None)
+            elif recover:
+                try:
+                    page = document[evidence.page - 1]
+                    started = perf_counter()
+                    layouts = _bound_raw_layouts(page, evidence)
+                    unicode_resolver.times["additional_rawdict"] += perf_counter() - started
+                    unicode_resolver.collect(page, evidence, layouts)
+                except _ExtractionMismatch:
+                    unicode_resolver.counts["unbound_pages"] += 1
             hydrated.append(evidence)
         pages = tuple(hydrated)
         phases.append(("selective_rawdict", perf_counter() - start))
@@ -189,9 +202,12 @@ def scan_note_geometry(
             fallback = str(error)
             phases = [("discarded_selective", perf_counter() - start)]
             mode = "full"
+            if unicode_resolver is not None:
+                unicode_resolver.reset()
     if mode == "full":
         start = perf_counter()
-        pages = tuple(extract_note_evidence(document, i) for i in range(document.page_count))
+        pages = tuple(extract_note_evidence(document, i, unicode_resolver=unicode_resolver)
+                      for i in range(document.page_count))
         raw_pages += len(pages)
         phases.append(("full_rawdict", perf_counter() - start))
         start = perf_counter()

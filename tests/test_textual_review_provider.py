@@ -99,6 +99,7 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     assert report["application"]["counts"] == {"applied": 4, "invalid_proposal": 3}
     assert report["selected_pages"] == [1, session.page_count]
     assert report["binding"]["document_id"] == session.document_id
+    assert "proposal_archive" not in report and not (entry.job.store.directory / "textual_proposals.json").exists()
     assert Decimal(report["usage_cost_usd"]) == Decimal("0.0003")
     assert Decimal(report["estimated_cost_usd"]) > Decimal(report["usage_cost_usd"])
     assert "Stima prudenziale" in dialog.progress.text() and "Costo da consumo API" in dialog.progress.text()
@@ -126,6 +127,41 @@ def test_textual_dialog_native_save_reopen_and_usage(tmp_path, window):
     assert all(row["T"] == "Revisione IA" for row in rows)
     assert set(state["ai_reply_targets"][0]) >= {r["annotation_id"] for r in report["outcomes"][:3]}
     assert entry.job.snapshot is None and "pymupdf" not in sys.modules
+
+
+def test_textual_proposal_archive_is_opt_in_and_sanitizes_invalid_items(tmp_path, window):
+    session = opened(window, _make_pdf(tmp_path / "source.pdf"))
+    secret = "sk-proj-test-secret-not-for-disk"
+
+    def proposals(payload, _):
+        item = payload["blocks"][0]
+        return response([proposal(item, "replace", original="An absent quote", replacement="Use this"),
+                         {"id": item["id"], "action": "comment", "reason": secret,
+                          "after": {"Authorization": f"Bearer {secret}"}, "extra": "unwanted field"}, None])
+
+    transport = TextTransport(proposals)
+    window.reviews._transport_factory = lambda _key: transport
+    dialog = show_dialog(window)
+    assert dialog.archive_proposals.isHidden() and not dialog.archive_proposals.isChecked()
+    dialog.profile.setCurrentIndex(dialog.profile.findData(TEXTUAL_PROMPT_PROFILE))
+    assert dialog.archive_proposals.isVisible()
+    dialog.archive_proposals.setChecked(True)
+    click(dialog.start_button)
+    entry = report_for(window, session)
+    path = entry.job.store.directory / entry.report["proposal_archive"]
+    raw = path.read_text(encoding="utf-8")
+    assert secret not in raw and "Authorization" not in raw and "unwanted field" not in raw
+    archive = json.loads(raw)
+    assert archive["job_id"] == entry.job.job_id
+    assert archive["snapshot_id"] == entry.report["binding"]["snapshot_id"]
+    assert archive["extraction_sha256"] == entry.report["prepared"]["extraction"]
+    rows = archive["proposals"]
+    assert [r["slot"] for r in rows] == [0,1,2]
+    assert all(r["batch_sha256_utf8"] == entry.report["batches"][0]["sha256"] for r in rows)
+    assert rows[0]["proposal"]["original"] == "An absent quote" and rows[0]["status"] == "not_found"
+    assert rows[1]["invalid_fields"] == ["after"] and rows[1]["redacted_fields"] == ["reason"]
+    assert rows[1]["status"] == rows[2]["status"] == "invalid_proposal" and rows[2]["proposal"] is None
+    assert not dialog.archive_proposals.isChecked()
 
 
 @pytest.mark.parametrize(("first", "last"), [(0, 0), (0, 1)])

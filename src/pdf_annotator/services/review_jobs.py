@@ -49,12 +49,16 @@ class ReviewSettings:
     model_context_tokens: int | None = None
     project_limits: RateLimits = RateLimits()
     model_limits: RateLimits = RateLimits()
+    archive_textual_proposals: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.model, str) or self.model not in STANDARD_RATES:
             raise ValueError("Unknown review model")
         if self.profile not in PROMPT_PROFILES:
             raise ValueError("Unknown review profile")
+        if type(self.archive_textual_proposals) is not bool or (
+                self.archive_textual_proposals and self.profile != TEXTUAL_PROMPT_PROFILE):
+            raise ValueError("Proposal diagnostics require textual review")
         efforts = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
         if self.reasoning not in (efforts[2:] if self.model == SOL_MODEL else efforts):
             raise ValueError("Invalid reasoning effort")

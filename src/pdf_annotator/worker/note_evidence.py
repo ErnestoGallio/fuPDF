@@ -13,7 +13,7 @@ from .review_localization_text import (
 )
 
 
-def extract_note_evidence(document: Any, page_index: int) -> PageEvidence:
+def extract_note_evidence(document: Any, page_index: int, *, unicode_resolver=None) -> PageEvidence:
     if type(page_index) is not int or not 0 <= page_index < document.page_count:
         raise ValueError("Page outside document")
     page = document.load_page(page_index)
@@ -25,6 +25,7 @@ def extract_note_evidence(document: Any, page_index: int) -> PageEvidence:
     lines = []
     parts = []
     cursor = 0
+    layouts = {}
     for block_index, block in enumerate(textpage.extractRAWDICT(sort=False)["blocks"]):
         if block.get("type") != 0:
             continue
@@ -47,6 +48,8 @@ def extract_note_evidence(document: Any, page_index: int) -> PageEvidence:
                 spans.append(NativeSpan(start, offset, span["size"], span["font"],
                                         span["flags"], span["origin"][1]))
             value = "".join(text)
+            if unicode_resolver is not None and "\ufffd" in value:
+                layouts[block.get("number", block_index), line_index] = line
             direction = line.get("dir", (1, 0))
             lines.append(NativeLine(page_index + 1, block.get("number", block_index), line_index,
                                     value, tuple(line["bbox"]), median(sizes) if sizes else 0,
@@ -57,8 +60,11 @@ def extract_note_evidence(document: Any, page_index: int) -> PageEvidence:
     exact = "".join(parts) == native
     if not exact:
         lines = [replace(line, native_start=None) for line in lines]
-    return PageEvidence(page_index + 1, bounds.width, bounds.height, native,
-                        tuple(lines), note_separators(page), exact)
+    evidence = PageEvidence(page_index + 1, bounds.width, bounds.height, native,
+                            tuple(lines), note_separators(page), exact)
+    if unicode_resolver is not None and unicode_resolver.detect(evidence) and exact:
+        unicode_resolver.collect(page, evidence, layouts)
+    return evidence
 
 
 def note_separators(page: pymupdf.Page) -> tuple[tuple[float, float, float, float], ...]:
