@@ -36,7 +36,7 @@ un bug generale alla libreria né si propone un aggiornamento non verificato.
 
 ## PDF scolastico: 19 pagine
 
-File verificato: `C:/Users/matte/Desktop/0000.000_000_SezA_UDA1.pdf`.
+File verificato: `$env:FUPDF_TEST_CORPUS/0000.000_000_SezA_UDA1.pdf`.
 Controllata anche la copia omonima sotto `IRC vol. 2/1a bozza` per i casi citati.
 
 **Sillabazioni ricostruite dal flag: 0.** Tutte le 19 pagine hanno output

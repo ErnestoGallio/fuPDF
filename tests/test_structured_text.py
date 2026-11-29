@@ -1,6 +1,5 @@
 import asyncio
 from dataclasses import replace
-from pathlib import Path
 import json
 import re
 import subprocess
@@ -16,6 +15,7 @@ from pdf_annotator.worker.client import RasterBudget, WorkerClient
 from pdf_annotator.worker.document_service import DocumentSource
 from pdf_annotator.worker.protocol import Operation
 from .conftest import request, wait_until
+from .corpus import require_corpus_files
 
 @pytest.fixture(scope="module")
 def source(tmp_path_factory):
@@ -159,9 +159,7 @@ else: raise AssertionError('limit bypassed')
 
 
 def test_real_44_page_document(tmp_path, app):
-    source = Path(r"C:\Users\matte\Desktop\MATTEO\Documenti definitivi\Due Ragni in un Boccale.pdf")
-    if not source.exists():
-        pytest.skip("Owner's local 44-page proof unavailable")
+    source, = require_corpus_files("Due Ragni in un Boccale.pdf")
     originals = native(source)
     assert len(originals) == 44
     instance = WorkerClient("m24-real", DocumentSource(identify_file(str(source))), RasterBudget())

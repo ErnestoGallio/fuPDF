@@ -1,7 +1,6 @@
 """M24-only deterministic joining; shared extraction/localization stay unchanged."""
 import difflib
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
@@ -15,6 +14,7 @@ from pdf_annotator.worker.client import RasterBudget, WorkerClient
 from pdf_annotator.worker.document_service import DocumentSource
 from pdf_annotator.worker.protocol import Operation
 from .conftest import request, wait_until
+from .corpus import require_corpus_files
 from .test_structured_text import native, legacy_flattened
 
 
@@ -36,9 +36,7 @@ def test_minimal_rule(original, expected):
 
 
 def test_school_all_pages_code_and_localization():
-    path = Path(r"C:\Users\matte\Desktop\0000.000_000_SezA_UDA1.pdf")
-    if not path.exists():
-        pytest.skip("Owner's school proof unavailable")
+    path, = require_corpus_files("0000.000_000_SezA_UDA1.pdf")
     originals = native(path)
     assert len(originals) == 19
     deletions = 0
@@ -100,9 +98,7 @@ print('CODE_SPANS_CHECKED',count,'PROSE_IDENTIFIER_JOIN',code_font_joins,'LOCALI
 
 
 def test_novel_json_preserves_words_order_and_expressive_spacing(tmp_path, app):
-    path = Path(r"C:\Users\matte\Desktop\MATTEO\Documenti definitivi\Due Ragni in un Boccale.pdf")
-    if not path.exists():
-        pytest.skip("Owner's novel unavailable")
+    path, = require_corpus_files("Due Ragni in un Boccale.pdf")
     originals = native(path)
     assert len(originals) == 44
     client = WorkerClient("m24-novel", DocumentSource(identify_file(str(path))), RasterBudget())

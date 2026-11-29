@@ -72,7 +72,7 @@ PDF. Salvati anche gli input nativi, i break confermati/protetti e i quattro
 moduli M24 precedenti; questi ultimi coincidono con il contenuto di `main` alla
 base indicata. I file congelati non vengono sovrascritti dagli script successivi.
 
-Artefatti locali sotto `C:/Users/matte/Desktop/fuPDF/tmp/m25_2b2a/`:
+Artefatti locali sotto `tmp/m25_2b2a/`:
 
 - `baseline_manifest.json`, `baseline_context.json`, `baseline-*.json`;
 - `native_inputs.json` e quattro `*_before.py`;
@@ -339,16 +339,16 @@ verifica manuale Adobe richiesta/eseguita per questo intervento testuale.
 
 | File | Scopo |
 | --- | --- |
-| [normalization_ledger.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/normalization_ledger.py) | Modelli, registrazione, composizione, validazione e piccolo riepilogo esplicito |
-| [normalization_trace.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/normalization_trace.py) | Hook delle trasformazioni M24, senza regole di normalizzazione proprie |
-| [structured_text.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/structured_text.py) | Registrazione opzionale durante le trasformazioni esistenti |
-| [text_batching.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/text_batching.py) | Registrazione opzionale fino ai paragrafi effettivi; DTO e batching invariati |
-| [worker/structured_text.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/worker/structured_text.py) | Attivazione esplicita e verifica del contratto nativo |
-| [paragraph_evidence.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/worker/paragraph_evidence.py) | Raccolta opzionale di blocco/riga nel traversamento esistente |
-| [test_normalization_ledger.py](C:/Users/matte/Desktop/fuPDF/tests/test_normalization_ledger.py) | Nuovi test sintetici e fallback isolati |
-| [PROJECT_SPEC.md](C:/Users/matte/Desktop/fuPDF/PROJECT_SPEC.md), [ARCHITECTURE.md](C:/Users/matte/Desktop/fuPDF/ARCHITECTURE.md) | Scope e contratti aggiornati |
-| [ACCEPTANCE_TESTS.md](C:/Users/matte/Desktop/fuPDF/ACCEPTANCE_TESTS.md), [ROADMAP.md](C:/Users/matte/Desktop/fuPDF/ROADMAP.md) | AT-NLEDGER-01..06 e incarico corrente |
-| [M25_2B_2A_REPORT.md](C:/Users/matte/Desktop/fuPDF/M25_2B_2A_REPORT.md) | Questo report |
+| [normalization_ledger.py](src/pdf_annotator/domain/normalization_ledger.py) | Modelli, registrazione, composizione, validazione e piccolo riepilogo esplicito |
+| [normalization_trace.py](src/pdf_annotator/domain/normalization_trace.py) | Hook delle trasformazioni M24, senza regole di normalizzazione proprie |
+| [structured_text.py](src/pdf_annotator/domain/structured_text.py) | Registrazione opzionale durante le trasformazioni esistenti |
+| [text_batching.py](src/pdf_annotator/domain/text_batching.py) | Registrazione opzionale fino ai paragrafi effettivi; DTO e batching invariati |
+| [worker/structured_text.py](src/pdf_annotator/worker/structured_text.py) | Attivazione esplicita e verifica del contratto nativo |
+| [paragraph_evidence.py](src/pdf_annotator/worker/paragraph_evidence.py) | Raccolta opzionale di blocco/riga nel traversamento esistente |
+| [test_normalization_ledger.py](tests/test_normalization_ledger.py) | Nuovi test sintetici e fallback isolati |
+| [PROJECT_SPEC.md](PROJECT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) | Scope e contratti aggiornati |
+| [ACCEPTANCE_TESTS.md](ACCEPTANCE_TESTS.md), [ROADMAP.md](ROADMAP.md) | AT-NLEDGER-01..06 e incarico corrente |
+| [M25_2B_2A_REPORT.md](M25_2B_2A_REPORT.md) | Questo report |
 
 Le modifiche M25.2b.1 già presenti non vengono attribuite a questo incarico.
 Nessun cambiamento a `DocumentIR`, alla sua conversione, alla policy delle note,

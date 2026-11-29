@@ -2,7 +2,7 @@
 
 Implementazione completata sul branch `codex/m23-1-line`, creato dal `main`
 pubblico aggiornato `abe43a9`. Worktree:
-`C:\Users\matte\Desktop\pdf_editor\tmp\m23-1-fupdf`.
+`tmp/m23-1-fupdf`.
 Il checkout pubblico principale era pulito. Nessuna modifica preesistente da
 preservare nel worktree. Nessun commit, push, merge, tag, build Windows o chiamata
 API OpenAI. Versione 0.18.0, tag e distribuzione Windows invariati.
@@ -76,7 +76,7 @@ Da questo worktree, i comandi seguenti usano:
 
 ```powershell
 $env:PYTHONPATH = "$PWD/src"
-$python = 'C:/Users/matte/Desktop/fuPDF/.venv/Scripts/python.exe'
+$python = './.venv/Scripts/python.exe'
 ```
 
 1. Verifica finale completa M23.1:

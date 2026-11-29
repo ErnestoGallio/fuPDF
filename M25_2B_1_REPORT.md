@@ -263,7 +263,7 @@ Tutti i moduli `src` preesistenti sono confrontati con i blob Git di `main`:
 multimodale. Le ricerche dei chiamanti confermano che la proiezione è importata
 soltanto dalla nuova CLI, dal serializer e dai test. Nessuna attivazione nell'app.
 
-Comandi dalla directory `C:/Users/matte/Desktop/fuPDF`:
+Comandi dalla radice del repository:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_note_projection.py tests/test_note_links.py tests/test_note_content.py tests/test_note_detection.py tests/test_document_ir.py tests/test_m24_spacing.py tests/test_m24_paragraphs.py tests/test_text_batching.py -q
@@ -285,17 +285,17 @@ Adobe; gate manuali Acrobat/InDesign non eseguiti, fuori da questo intervento.
 
 | File | Scopo |
 | --- | --- |
-| [note_projection.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/note_projection.py) | DTO delle viste, politica, conflitti, partizione e controlli formali |
-| [note_projection_json.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/note_projection_json.py) | Diagnostica separata schema 1, source/locator/statistiche |
-| [m25_note_projection.py](C:/Users/matte/Desktop/fuPDF/experiments/m25_note_projection.py) | CLI offline della proiezione |
-| [m25_note_detection.py](C:/Users/matte/Desktop/fuPDF/experiments/m25_note_detection.py) | Estrazione della funzione di lettura condivisa, comportamento invariato |
-| [m25_note_projection_fixtures.py](C:/Users/matte/Desktop/fuPDF/tests/m25_note_projection_fixtures.py) | Nuovi fixture puri |
-| [test_note_projection.py](C:/Users/matte/Desktop/fuPDF/tests/test_note_projection.py) | 58 test, inclusi integrazione sui 63 PDF e corruzione formale |
-| [PROJECT_SPEC.md](C:/Users/matte/Desktop/fuPDF/PROJECT_SPEC.md), [ARCHITECTURE.md](C:/Users/matte/Desktop/fuPDF/ARCHITECTURE.md) | Perimetro esplicito, contratti e vincoli |
-| [ACCEPTANCE_TESTS.md](C:/Users/matte/Desktop/fuPDF/ACCEPTANCE_TESTS.md), [ROADMAP.md](C:/Users/matte/Desktop/fuPDF/ROADMAP.md) | AT-NPROJ-01..06 e milestone corrente |
-| [M25_2B_1_REPORT.md](C:/Users/matte/Desktop/fuPDF/M25_2B_1_REPORT.md) | Questo report |
+| [note_projection.py](src/pdf_annotator/domain/note_projection.py) | DTO delle viste, politica, conflitti, partizione e controlli formali |
+| [note_projection_json.py](src/pdf_annotator/domain/note_projection_json.py) | Diagnostica separata schema 1, source/locator/statistiche |
+| [m25_note_projection.py](experiments/m25_note_projection.py) | CLI offline della proiezione |
+| [m25_note_detection.py](experiments/m25_note_detection.py) | Estrazione della funzione di lettura condivisa, comportamento invariato |
+| [m25_note_projection_fixtures.py](tests/m25_note_projection_fixtures.py) | Nuovi fixture puri |
+| [test_note_projection.py](tests/test_note_projection.py) | 58 test, inclusi integrazione sui 63 PDF e corruzione formale |
+| [PROJECT_SPEC.md](PROJECT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) | Perimetro esplicito, contratti e vincoli |
+| [ACCEPTANCE_TESTS.md](ACCEPTANCE_TESTS.md), [ROADMAP.md](ROADMAP.md) | AT-NPROJ-01..06 e milestone corrente |
+| [M25_2B_1_REPORT.md](M25_2B_1_REPORT.md) | Questo report |
 
-Artefatti esclusivamente locali sotto `C:/Users/matte/Desktop/fuPDF/tmp/m25_2b1/`:
+Artefatti esclusivamente locali sotto `tmp/m25_2b1/`:
 quattro `*.projection.json`, `validation.json`, `validation.log`, script di
 validazione e `policy_freeze.json`. I percorsi reali dei PDF e le ground truth
 restano quelli registrati in M25.2a.2; nessuna copia dei PDF nel repository.

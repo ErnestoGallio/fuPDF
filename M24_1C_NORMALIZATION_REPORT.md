@@ -20,7 +20,7 @@ unite righe attraverso righe vuote né pagine fisiche differenti.
 
 ## Documento scolastico
 
-Verificato `C:/Users/matte/Desktop/0000.000_000_SezA_UDA1.pdf`, 19 pagine.
+Verificato `$env:FUPDF_TEST_CORPUS/0000.000_000_SezA_UDA1.pdf`, 19 pagine.
 **55 ricomposizioni complessive: le tre richieste e altre 52.**
 
 | Pagina fisica | Numero | Parole ottenute, nell'ordine del documento |

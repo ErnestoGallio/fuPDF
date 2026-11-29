@@ -1,6 +1,5 @@
 from dataclasses import replace
 import json
-from pathlib import Path
 import subprocess
 import sys
 
@@ -15,6 +14,7 @@ from pdf_annotator.domain.document_ir_m24 import from_m24, review_batches
 from pdf_annotator.domain.text_batching import (
     Paragraph, audit_reconstruction, batches_payload, build_batches, read_pages, reconstruct_paragraphs,
 )
+from tests.corpus import require_corpus_files
 
 
 def sample():
@@ -145,9 +145,10 @@ def test_reject_note_cycles_scope_and_duplicate_body_content():
 
 
 def test_real_prova_exact_m24_equivalence_and_offsets():
-    source = Path("tmp/prova_m24d_spacing_fixed.text.json")
-    if not source.exists():
-        pytest.skip("Owner's normalized proof unavailable")
+    source, baseline = require_corpus_files(
+        "prova_m24d_spacing_fixed.text.json",
+        "prova_m24_2_spacing_fixed.batches.json",
+    )
     pages = read_pages(json.loads(source.read_text(encoding="utf-8")))
     result = reconstruct_paragraphs(pages)
     doc = from_m24("prova", pages, result)
@@ -157,7 +158,6 @@ def test_real_prova_exact_m24_equivalence_and_offsets():
     batches = review_batches(doc)
     assert [len(b.paragraphs) for b in batches] == [33, 31, 20, 21]
     assert [b.characters for b in batches] == [11478, 11657, 11871, 9185]
-    baseline = Path("tmp/prova_m24_2_spacing_fixed.batches.json")
     assert batches_payload(batches) == json.loads(baseline.read_text(encoding="utf-8"))
     for block, original in zip(doc.blocks, result.paragraphs):
         assert block.content is original

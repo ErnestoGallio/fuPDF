@@ -1,6 +1,5 @@
 from dataclasses import replace
 import json
-from pathlib import Path
 import subprocess
 import sys
 
@@ -8,6 +7,7 @@ import pytest
 
 from pdf_annotator.domain.paragraph_breaks import LineEvidence, alignment, classify_breaks
 from pdf_annotator.domain.structured_text import PageText, normalize_page_text
+from tests.corpus import require_corpus_files
 
 
 def body(rights=(450,) * 9):
@@ -154,10 +154,7 @@ print('controlled PDF: terminal/continuation and mapping checks passed')
 
 
 def test_real_documents_order_spacing_and_55_joins():
-    paths = [Path(r"C:\Users\matte\Desktop\0000.000_000_SezA_UDA1.pdf"),
-             Path(r"C:\Users\matte\Desktop\MATTEO\Documenti definitivi\Due Ragni in un Boccale.pdf")]
-    if not all(path.exists() for path in paths):
-        pytest.skip("Owner's local proofs unavailable")
+    paths = require_corpus_files("0000.000_000_SezA_UDA1.pdf", "Due Ragni in un Boccale.pdf")
     code = r'''
 import difflib,json,sys,pymupdf
 from pdf_annotator.worker.structured_text import extract_page
@@ -196,9 +193,7 @@ for index,path in enumerate(sys.argv[1:]):
 
 
 def test_prova_twelve_pages_known_missed_boundaries(tmp_path):
-    source = Path(r"C:\Users\matte\Desktop\prova.pdf")
-    if not source.exists():
-        pytest.skip("Owner's 12-page narrative proof unavailable")
+    source, = require_corpus_files("prova.pdf")
     code = r'''
 import json,sys,pymupdf
 from pdf_annotator.worker.structured_text import extract_page

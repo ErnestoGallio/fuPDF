@@ -28,8 +28,8 @@ Nessun commit, merge, push, build, release o full suite. **M25.2b non avviata.**
 
 Preservato il working tree già contenente M25.2a/M25.2a.1, i tre report precedenti,
 i fixture e le modifiche normative. Nessuna sostituzione delle diagnostiche A1.
-Baseline A2: `C:/Users/matte/Desktop/fuPDF/tmp/m25_2a/real/a2/baseline_detection.json`.
-Diagnostica finale: `C:/Users/matte/Desktop/fuPDF/tmp/m25_2a/real/a2/full_detection.json`.
+Baseline A2: `tmp/m25_2a/real/a2/baseline_detection.json`.
+Diagnostica finale: `tmp/m25_2a/real/a2/full_detection.json`.
 
 Integrità verificata con SHA-256:
 
@@ -41,7 +41,7 @@ Integrità verificata con SHA-256:
 La ground truth originaria non è stata corretta o ampliata. Gli altri PDF sono
 stati letti nel loro percorso locale, senza modificarli né copiarli nel repository.
 Piani, render, ground truth aggiuntive sigillate e diagnostiche sono sotto
-`C:/Users/matte/Desktop/fuPDF/tmp/m25_2a/real/a2/`, ignorato da Git. Nessuna
+`tmp/m25_2a/real/a2/`, ignorato da Git. Nessuna
 chiamata IA, OCR o API; nessuna nuova dipendenza. Utilizzata la skill PDF per
 la verifica visiva tramite render Poppler, con l'adapter nativo esistente per
 trascrivere le coordinate delle decisioni visive.
@@ -306,7 +306,7 @@ native, classificazioni e destinazioni. La regressione temporanea di ambito è
 stata corretta e coperta dal nuovo test; nessun test precedente indebolito.
 Confronto immutabilità ripetuto anche sull'intero volume e sui tre nuovi documenti.
 
-Comandi dalla directory `C:/Users/matte/Desktop/fuPDF`:
+Comandi dalla radice del repository:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_note_links.py tests/test_note_content.py tests/test_note_detection.py tests/test_document_ir.py tests/test_m24_spacing.py tests/test_m24_paragraphs.py tests/test_text_batching.py -q
@@ -342,14 +342,14 @@ Le evidenze di sospetto iniziale rimangono anche quando vengono superate.
 
 | File interessato in questo incarico | Scopo |
 | --- | --- |
-| [note_links.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/note_links.py) | Nuova fase pura di corroborazione e idoneità al link |
-| [note_detection.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/note_detection.py) | Invocazione dopo ownership; riuso delle regole di link |
-| [note_evidence.py](C:/Users/matte/Desktop/fuPDF/src/pdf_annotator/domain/note_evidence.py) | Solo identificatore dell'algoritmo; DTO/schema invariati |
-| [m25_note_link_fixtures.py](C:/Users/matte/Desktop/fuPDF/tests/m25_note_link_fixtures.py) | Generazione 18 casi |
-| [test_note_links.py](C:/Users/matte/Desktop/fuPDF/tests/test_note_links.py) | Test dei nuovi comportamenti e invarianti |
-| [PROJECT_SPEC.md](C:/Users/matte/Desktop/fuPDF/PROJECT_SPEC.md), [ARCHITECTURE.md](C:/Users/matte/Desktop/fuPDF/ARCHITECTURE.md) | Perimetro A2 e regole della fase pura |
-| [ACCEPTANCE_TESTS.md](C:/Users/matte/Desktop/fuPDF/ACCEPTANCE_TESTS.md), [ROADMAP.md](C:/Users/matte/Desktop/fuPDF/ROADMAP.md) | AT-NLINK-01..04 e incarico corrente |
-| [M25_2A_2_REPORT.md](C:/Users/matte/Desktop/fuPDF/M25_2A_2_REPORT.md) | Risultati e limiti |
+| [note_links.py](src/pdf_annotator/domain/note_links.py) | Nuova fase pura di corroborazione e idoneità al link |
+| [note_detection.py](src/pdf_annotator/domain/note_detection.py) | Invocazione dopo ownership; riuso delle regole di link |
+| [note_evidence.py](src/pdf_annotator/domain/note_evidence.py) | Solo identificatore dell'algoritmo; DTO/schema invariati |
+| [m25_note_link_fixtures.py](tests/m25_note_link_fixtures.py) | Generazione 18 casi |
+| [test_note_links.py](tests/test_note_links.py) | Test dei nuovi comportamenti e invarianti |
+| [PROJECT_SPEC.md](PROJECT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) | Perimetro A2 e regole della fase pura |
+| [ACCEPTANCE_TESTS.md](ACCEPTANCE_TESTS.md), [ROADMAP.md](ROADMAP.md) | AT-NLINK-01..04 e incarico corrente |
+| [M25_2A_2_REPORT.md](M25_2A_2_REPORT.md) | Risultati e limiti |
 
 Le modifiche A1 preesistenti non sono attribuite a questo incarico. In particolare,
 hash invariati per note_content.py, worker/note_evidence.py e i moduli M24/IR

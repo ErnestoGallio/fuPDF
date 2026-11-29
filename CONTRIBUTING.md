@@ -66,3 +66,29 @@ senza eseguire i test. Il runner restituisce un codice diverso da zero
 se uno dei processi fallisce, e al termine dell'esecuzione stampa i totali
 di test passati, falliti, saltati ed errori. Per i singoli moduli di test
 resta disponibile l'invocazione mirata di pytest.
+
+### Corpus editoriale facoltativo
+
+Per eseguire anche i controlli sui documenti reali, imposta
+`FUPDF_TEST_CORPUS` sulla directory che contiene questi file originali.
+I nomi si riferiscono ai campioni verificati nei report M24 e M25.
+
+| File nella directory | Verifiche |
+| --- | --- |
+| `0000.000_000_SezA_UDA1.pdf` | Ricomposizione delle sillabe, localizzazione e confini di paragrafo. |
+| `Due Ragni in un Boccale.pdf` | Export di 44 pagine, ordine del testo e spaziatura espressiva. |
+| `prova.pdf` | Confini di paragrafo sul campione di 12 pagine. |
+| `prova_m24d_spacing_fixed.text.json` | Estrazione M24 storica di `prova.pdf` usata per verificare DocumentIR. |
+| `prova_m24_2_spacing_fixed.batches.json` | Batch M24.2 storici di `prova.pdf` usati come riferimento da DocumentIR. |
+
+~~~powershell
+$env:FUPDF_TEST_CORPUS = 'D:\fuPDF-test-corpus'
+$env:FUPDF_TEST_CORPUS_STRICT = '1'
+& .\.venv\Scripts\python.exe -m tests.run_suite
+~~~
+
+Con `FUPDF_TEST_CORPUS_STRICT=1`, ogni test segnala come fallimento
+l’assenza dei file che gli servono. Senza questa impostazione, soltanto
+i test privi dei propri input sono saltati e il riepilogo spiega quali
+file mancano. La raccolta resta identica. Conserva il corpus e i JSON
+di riferimento fuori da Git.

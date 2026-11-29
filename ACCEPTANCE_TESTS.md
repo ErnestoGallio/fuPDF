@@ -1616,6 +1616,10 @@ the historical custom Callout appearance spike skipped.
 fix and confirmed that every test passed except the expected historical
 Callout spike skip.
 
+Real editorial inputs are optional for ordinary runs. Configure
+`FUPDF_TEST_CORPUS` with the files listed in [Contributing](CONTRIBUTING.md#corpus-editoriale-facoltativo).
+Use `FUPDF_TEST_CORPUS_STRICT=1` when acceptance requires every corpus case.
+
 The isolation guard reports the first PDF engine import stack and stops
 the contaminated group after the current item's teardown. Check collection,
 fixture setup and teardown, and indirect imports during a test. Verify that
