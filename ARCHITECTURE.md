@@ -908,6 +908,22 @@ The textual report records batch and attempt status, usage and application
 outcomes. The planning estimate uses prepared payload sizes and per-batch
 prompt, schema and output allowances. Usage-based cost is separate.
 
+### M27.1 Unicode audit
+
+The standalone audit binds content-stream codes through the scoped font
+resource, Encoding CMap, CID and CIDToGIDMap, then compares the result with
+PyMuPDF trace and native extraction. Font names only corroborate that binding.
+The audit does not add a worker request, runtime dependency or new PDF writer.
+
+Evaluate a sparse reading projection for a future implementation. Preserve
+the native page, line, offset and geometry identity. Represent each recovered
+sequence as one ledger replacement of the original native range. Verify the
+entire recovered sequence at match boundaries, and obtain geometry from the
+native range once. An interior boundary in a single recovered glyph is
+unrepresentable. Hold the projection and any font evidence in the owning
+worker for the lifetime of the snapshot. Acquire additional source evidence
+on anomalous pages only. See `M27_1_REPORT.md` for measured costs and open gates.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

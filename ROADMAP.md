@@ -925,3 +925,21 @@ Connect the validated route to the existing review dialog and provider.
 Target AT-TEXTPROD-01..04. Deliver `M26_6B_REPORT.md` and a screenshot.
 The user starts the first paid review. Repeat the applicable manual
 interoperability gates before making compatibility claims.
+
+## M27 — Deterministic Unicode evidence for textual review
+
+### M27.1 — Offline audit and prototype
+
+Consolidate M26.6b locally and record the two completed provider jobs.
+Audit the seven M26 PDFs and Testoa. Establish the source glyph identity,
+compare embedded and optional local font evidence, and measure the selective
+path. Target AT-UNICODE-01–04. Keep the prototype and fixtures under
+`tmp/m27_1/` and deliver `M27_1_REPORT.md`. Leave the audit uncommitted.
+
+### M27.2 — Proposed resolver gate
+
+Requires explicit authorization. Use the M27.1 evidence to choose a bounded
+reader and validate the reversible projection against the existing review
+pipeline. Require safe whole-glyph localization, unchanged native text and
+geometry, and measured overhead on anomalous and clean documents before
+considering production use.

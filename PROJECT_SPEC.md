@@ -415,6 +415,16 @@ M26.1–M26.5 are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.6 and later phases require separate
 authorization.
 
+### M27 — Unicode audit for textual review
+
+M27.1 is an offline audit of Unicode and ligature recovery from verified PDF
+and font evidence. The diagnostic prototype does not change extraction,
+editing, search or the production review workflow. Future resolver work
+requires its own authorization. Preserve the native PDF text and geometry,
+leave uncertain mappings intact, and recover only supported source readings.
+Local font evidence is optional. OCR, external requests and linguistic
+inference are outside this recovery scope.
+
 ### 3.1 PyMuPDF concurrency rule
 
 PyMuPDF must **never be used concurrently from multiple threads within the same worker/document context**. PyMuPDF objects must not be shared across threads or processes.

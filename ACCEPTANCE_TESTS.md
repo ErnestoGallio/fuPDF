@@ -1511,6 +1511,29 @@ localization, elapsed time and usage separately. Repeat the applicable Acrobat
 and InDesign checks from AT-TEXTAPP-04 on production-route annotations before
 claiming interoperability.
 
+## M27.1 — Offline Unicode audit
+
+**AT-UNICODE-01 — Corpus and native identity.** Count native U+FFFD, private-use
+codes and already recognized ligatures. Resolve the PDF resource and object,
+encoded bytes, CID and GID independently of the span font name. Include a
+fixture where encoded code and GID differ.
+
+**AT-UNICODE-02 — Deterministic evidence.** Account for unique, ambiguous and
+unresolved results. Cover extended and contextual GSUB rules, an ambiguous
+many-to-one substitution, missing data, and an explicit native mapping.
+Compare representative original glyphs visually and preserve actual source
+errors and private-use characters.
+
+**AT-UNICODE-03 — Provenance and geometry.** Demonstrate that the ledger can
+attribute an entire expanded sequence to one native glyph. Record the
+changes still required to reject partial glyph ranges and replay the original
+geometry in production.
+
+**AT-UNICODE-04 — Selective cost and isolation.** Measure detection, binding,
+font parsing, candidate construction, projection and cache behavior on
+Development, Testoa and a clean PDF. The audit never changes the production
+review route or the PDFs under analysis.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette
