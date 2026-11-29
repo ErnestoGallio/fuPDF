@@ -159,7 +159,7 @@ class RateController:
         return reservation
 
     def finish(self, reservation: Reservation, result: TransportResult, usage: dict,
-               pages: int, now: float, backoff: float, wall_time=time) -> float:
+               pages: int, now: float, backoff: float, wall_time=time, *, track_page_estimate: bool = True) -> float:
         self.active.remove(reservation)
         reservation.active = False
         project, model = self.budgets(reservation.project, reservation.family)
@@ -173,9 +173,10 @@ class RateController:
         actual = max(usage.get("total_tokens") or 0, (inputs or 0) + (outputs or 0))
         extra = max(0, actual - reservation.tokens)
         if extra:
-            key = reservation.project, reservation.family
-            estimate = (max(actual, inputs or 0) + pages - 1) // pages
-            self.page_estimates[key] = max(self.page_estimates.get(key, 0), estimate)
+            if track_page_estimate:
+                key = reservation.project, reservation.family
+                estimate = (max(actual, inputs or 0) + pages - 1) // pages
+                self.page_estimates[key] = max(self.page_estimates.get(key, 0), estimate)
             reservation.tokens += extra
         for budget, prefix in ((project, "project-"), (model, "")):
             budget.expire(now)

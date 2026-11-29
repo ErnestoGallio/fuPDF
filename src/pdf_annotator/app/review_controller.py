@@ -8,8 +8,10 @@ from uuid import uuid4
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from ..services.review_jobs import ReviewJob, ReviewProgress, ReviewScheduler, ReviewSettings
+from ..services.review_jobs import TEXTUAL_OUTPUT_TOKENS, ReviewJob, ReviewProgress, ReviewScheduler, ReviewSettings
 from ..services.review_contract.metrics import DEFAULT_MODEL
+from ..services.review_contract.prompt_profiles import TEXTUAL_PROMPT_PROFILE
+from ..services.review_contract.responses import RunFailure
 from ..services.review_transport import OpenAIReviewTransport, ReviewTransport
 from ..services.review_worker import ReviewWorkerError
 from ..util.windows_credentials import CredentialError, WindowsCredentialStore, resolve_key, validate_key
@@ -151,7 +153,8 @@ class ReviewController(QObject):
         if session is None or not 0 <= first <= last < session.page_count:
             return False
         try:
-            settings = ReviewSettings(profile=profile, model=model)
+            settings = (ReviewSettings(profile=profile, model=model, max_output_tokens=TEXTUAL_OUTPUT_TOKENS)
+                        if profile == TEXTUAL_PROMPT_PROFILE else ReviewSettings(profile=profile, model=model))
         except ValueError:
             self.errors[document_id] = "Modello o profilo di revisione non valido."
             self.changed.emit()
@@ -283,13 +286,18 @@ class ReviewController(QObject):
                 self._scheduler.retry(entry.job, launch.retry_ids, transport=launch.transport, project=self._project)
                 entry.future, entry.report, entry.stopping = None, None, False
             else:
-                job = self.manager.review_application.start(self._scheduler, document_id, launch.transport,
-                                                             project=self._project, **launch.settings)
+                bridge = self.manager.review_application
+                if launch.settings["settings"].profile == TEXTUAL_PROMPT_PROFILE:
+                    job = bridge.start_textual(self._scheduler, document_id, transport=launch.transport,
+                                               project=self._project, **launch.settings)
+                else:
+                    job = bridge.start(self._scheduler, document_id, launch.transport,
+                                       project=self._project, **launch.settings)
                 title = Path(self.manager.sessions[document_id].canonical_path).name
                 pages = launch.settings["last"] - launch.settings["first"] + 1
                 self.entries[document_id] = ReviewEntry(job, title, pages)
             self.latest_document = document_id
-        except (ValueError, RuntimeError, OSError, ReviewWorkerError):
+        except (ValueError, RuntimeError, OSError, ReviewWorkerError, RunFailure):
             self.errors[document_id] = "Impossibile avviare la revisione con la configurazione corrente."
         finally:
             # A cleanup still in flight owns its snapshot and keeps this launch

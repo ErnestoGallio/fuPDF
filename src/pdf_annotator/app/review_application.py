@@ -42,10 +42,10 @@ class ReviewApplicationBridge(QObject):
         self._jobs[document_id] = scheduler, job
         return job
 
-    def start_textual(self, scheduler: ReviewScheduler, document_id: str, simulator, **budget) -> ReviewJob:
-        """Run the simulated textual review through the normal Qt mutation handoff."""
+    def start_textual(self, scheduler: ReviewScheduler, document_id: str, simulator=None, **options) -> ReviewJob:
+        """Run textual review through the normal Qt mutation handoff."""
         session = self._available(document_id)
-        job = scheduler.start_textual(session.worker, simulator, self.submit, **budget)
+        job = scheduler.start_textual(session.worker, simulator, self.submit, **options)
         self._jobs[document_id] = scheduler, job
         return job
 

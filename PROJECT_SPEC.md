@@ -399,8 +399,17 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   proposals through the native annotation commands and ordinary document
   history and save. The existing modes remain available through their
   current entry points.
-- **M26.6b — Production activation.** The textual review entry point, provider
-  connection and applicable interoperability gates require separate approval.
+- **M26.6b — Production activation.** The existing review dialog offers
+  `Revisione multimodale (scolastica)` (the default `schoolbook` profile)
+  and `Revisione testuale`. An explicit textual start authorizes the approved
+  proofreading prompt, filled editorial fields and M26.4b batch JSON for the
+  selected interval. Editorial readings that intersect the interval and their
+  linked notes can include text from outside it. Only verified targets on
+  selected physical pages can receive annotations. The monitor reports batch
+  and application outcomes, a planning estimate and cost from API usage when
+  known. Valid replies from completed batches can be applied after session-wide
+  planning even if other batches fail. An explicit Save or Save As persists the
+  annotations. The applicable Adobe gates remain separate manual checks.
 
 M26.1–M26.5 are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.6 and later phases require separate
@@ -420,7 +429,7 @@ M21.4 uses the same disposable snapshot instance, in read-only use, to localize
 one proposal in the owning worker. Live targets are reconfirmed on the current
 generation and applied by the existing annotation command path.
 
-M26.6a uses one disposable read-only instance at a time in the owning worker.
+M26.6 uses one disposable read-only instance at a time in the owning worker.
 Each preparation or reply request closes it before returning. The session
 retains the extraction bindings and bounded geometry cache as plain data.
 

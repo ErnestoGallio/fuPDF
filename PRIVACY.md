@@ -14,7 +14,8 @@ offline e fuPDF non raccoglie telemetria.
 
 ## Revisione con IA
 
-L'invio inizia quando selezioni **Avvia revisione**. fuPDF raggruppa le pagine
+L'invio inizia quando selezioni **Avvia revisione**. Per la **Revisione
+multimodale (scolastica)**, fuPDF raggruppa le pagine
 fisiche richieste e può aggiungere fino a una pagina adiacente per lato
 per ogni gruppo. Gli estratti derivano dallo stato del documento aperto,
 incluse eventuali modifiche in memoria. Possono conservare metadati e
@@ -24,11 +25,19 @@ pagine, le istruzioni del profilo e l'eventuale contesto editoriale compilato
 dall'utente. Un nuovo tentativo può inviare di nuovo un estratto. Usa la revisione
 solo con contenuti che sei autorizzato a trasmettere.
 
+Per la **Revisione testuale**, fuPDF invia alla stessa API le istruzioni,
+i campi editoriali compilati e il testo estratto in JSON. Può includere
+blocchi che attraversano l'intervallo e note pertinenti su altre pagine.
+Il PDF, le geometrie e la provenienza locale restano sul dispositivo.
+Le annotazioni sono limitate alle pagine selezionate. Un nuovo tentativo
+può inviare di nuovo un batch testuale.
+
 La revisione usa la chiave API del tuo account o progetto OpenAI. Se la salvi
 dalla finestra **Chiave API…**, fuPDF la custodisce in Gestione credenziali
 Windows per l'utente corrente, nella voce `fuPDF/OpenAI`. I costi dell'API
-ricadono sul relativo account OpenAI. Il costo visualizzato da fuPDF è una
-stima. Negli ambienti di sviluppo, fuPDF può anche leggere `OPENAI_API_KEY`
+ricadono sul relativo account OpenAI. Per la revisione testuale, fuPDF
+distingue la stima iniziale dal costo calcolato con i dati di consumo
+restituiti dall'API. Negli ambienti di sviluppo, fuPDF può anche leggere `OPENAI_API_KEY`
 dalle variabili d'ambiente quando manca una chiave salvata.
 
 ### Trattamento da parte di OpenAI
@@ -63,9 +72,9 @@ includere identificativi tecnici e percorsi dello stack.
    di recuperarne i risultati locali.
 2. Apri Esplora file e incolla `%LOCALAPPDATA%\fuPDF\review-jobs` nella barra
    degli indirizzi.
-3. Identifica il job confrontando intervallo, modello e profilo nel suo
-   `manifest.json`. Se disponibili, gli orari dei tentativi sono nei file
-   della sottocartella `attempts`. Elimina solo la sottocartella del job
+3. Identifica il job confrontando intervallo, modello e profilo in
+   `manifest.json` per la revisione multimodale o in `textual_report.json`
+   per quella testuale. Elimina solo la sottocartella del job
    confermato. Se il job non è identificabile con sicurezza, lasciala intatta.
 
 Le annotazioni già salvate nei tuoi PDF e le copie esportate da te restano

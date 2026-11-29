@@ -89,6 +89,17 @@ def test_folios_are_optional_and_multipage_provenance_uses_ledger():
                for c in NativeOriginResolver(result.ledger).origins(result.origins[row["id"]].span))
 
 
+@pytest.mark.parametrize("physical_page", [1, 2])
+def test_page_filter_keeps_whole_multipage_block(physical_page):
+    view = classify_editorial(rebuild(*flow_pages(WRAP + " senza chiusura",
+                                                 "continua il periodo della pagina precedente")))
+    reference, = [row for row in items(batches(view), "blocks") if row["pages"] == [1, 2]]
+    subset = build_editorial_batches(view, "test-extraction", pages=range(physical_page, physical_page + 1))
+    assert reference in items(subset, "blocks")
+    assert all(physical_page in row["pages"] for row in items(subset, "blocks"))
+    assert subset.origins[reference["id"]] == batches(view).origins[reference["id"]]
+
+
 def test_uncertain_residual_is_kept_even_if_its_view_has_an_accessory_role():
     view = classify_editorial(rebuild(page(1, [body_row("Intervallo incerto da conservare", 100)])))
     element, = view.elements

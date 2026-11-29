@@ -884,6 +884,30 @@ source, page tree or target page stops further application. The existing
 one-use worker permit authorizes normal M19 commands and transaction rollback.
 Cancellation stops new application and preserves acknowledged history.
 
+### M26.6b production textual review
+
+The `textual` profile uses the existing scheduler, credentials and Responses
+transport. The PDF owner prepares once from the snapshot. Classification and
+normalization use document-wide evidence locally. Before packing, keep whole
+editorial readings that intersect the physical pages, notes physically
+intersecting the interval and notes referenced by retained readings. Existing
+fragmentation rules still apply. Write eligibility depends on the resolved
+native target page, checked again at confirmation.
+
+The scheduler sends the dedicated instructions, nonblank editorial context in
+its own message and M26.4b JSON in a separate message. The Responses schema
+describes the `proposals` envelope. M26.5 validates each proposal against
+the locally bound identity and hash. No provider call holds the PDF worker.
+The existing rate controller bounds concurrent attempts. Textual token
+reservations do not calibrate the multimodal per-page estimator.
+
+Provider requests settle before localization and the shared conflict plan.
+Failed batches have an explicit outcome. Complete replies can still yield
+annotations. Cancellation drains admitted calls and stops new mutations.
+The textual report records batch and attempt status, usage and application
+outcomes. The planning estimate uses prepared payload sizes and per-batch
+prompt, schema and output allowances. Usage-based cost is separate.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

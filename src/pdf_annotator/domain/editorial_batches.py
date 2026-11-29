@@ -401,7 +401,7 @@ def _normalized_readings(ledger: NormalizationLedger, readings: list[_Reading],
 
 def build_editorial_batches(classified: EditorialClassification, extraction_id: str,
                             policy: BatchPolicy = BatchPolicy(), *,
-                            session_id: str | None = None) -> EditorialBatchSet:
+                            session_id: str | None = None, pages: range | None = None) -> EditorialBatchSet:
     if not extraction_id or session_id == "":
         raise ValueError("Missing local session or extraction identity")
     note_elements = [e for e in classified.elements if e.role == "note"]
@@ -452,8 +452,18 @@ def build_editorial_batches(classified: EditorialClassification, extraction_id: 
         raise ValueError("A usable editorial reference crosses editorial views or has no readable block")
 
     ledger,prepared = _normalized_readings(ledger,[*note_readings,*body_readings],uncertain)
-    note_units = {r.id:(r,r.entry(0,len(r.text))) for r in prepared[:len(note_readings)]}
-    body_units = [(r,r.entry(0,len(r.text))) for r in prepared[len(note_readings):]]
+    normalized_notes = prepared[:len(note_readings)]
+    normalized_body = prepared[len(note_readings):]
+    if pages is not None:
+        # Select whole readings before packing, including notes whose
+        # references are retained but whose physical pages are outside.
+        selected_body = {r.id for r in body_readings if any(page in pages for page, _, _ in r.lanes)}
+        normalized_body = [r for r in normalized_body if r.id in selected_body]
+        linked = {note for r in normalized_body for _, _, note in r.references}
+        selected_notes = {r.id for r in note_readings if any(page in pages for page, _, _ in r.lanes)}
+        normalized_notes = [r for r in normalized_notes if r.id in linked or r.id in selected_notes]
+    note_units = {r.id:(r,r.entry(0,len(r.text))) for r in normalized_notes}
+    body_units = [(r,r.entry(0,len(r.text))) for r in normalized_body]
     limits = _note_limits(body_units, note_units, policy.max_bytes)
     notes = {entry.id: entry for key,(reading,whole) in note_units.items()
              for entry in _pieces(reading, whole, policy.characters, policy.max_bytes, {}, limits[key])}

@@ -917,10 +917,11 @@ validation and M26_5_REPORT.md. Leave M26.5 uncommitted.
 Consolidate M26.5 locally. Target AT-TEXTAPP-01..04. Integrate simulated
 replies through the review scheduler, owning PDF worker and native annotation
 services. Replay the 22 sealed cases and deliver diagnostic PDFs and
-M26_6A_REPORT.md. Leave M26.6a uncommitted.
+M26_6A_REPORT.md. Consolidated locally as `ac5f850` before M26.6b.
 
 #### M26.6b — Production textual route
 
-After separate authorization, connect the validated route to provider and
-user-facing configuration. Repeat the applicable manual interoperability
-gates before making compatibility claims.
+Connect the validated route to the existing review dialog and provider.
+Target AT-TEXTPROD-01..04. Deliver `M26_6B_REPORT.md` and a screenshot.
+The user starts the first paid review. Repeat the applicable manual
+interoperability gates before making compatibility claims.

@@ -14,7 +14,7 @@ from ..domain.annotation_commands import (
 )
 from ..domain.editorial_batches import BatchPolicy, build_editorial_batches
 from ..domain.editorial_classification import classify_editorial
-from ..domain.editorial_localization import EditorialLocation, EditorialLocalizer, proposal_conflicts
+from ..domain.editorial_localization import EditorialLocation, EditorialLocalizer, iter_proposal_conflicts
 from ..domain.editorial_metadata import EditorialMetadata
 from ..domain.errors import DomainValidationError, MutationErrorCode
 from ..domain.identifiers import AnnotationId, new_command_id
@@ -22,6 +22,7 @@ from ..domain.note_projection import EDITORIAL_POLICY, project_notes
 from ..domain.projected_reconstruction import reconstruct_projected
 from ..domain.serialization import command_to_payload
 from ..domain.targets import TextInsertionTarget, TextRangeTarget
+from ..domain.textual_review_limits import MAX_BATCH_PROPOSALS, MAX_SESSION_PROPOSALS
 from ..services.review_application import proposal_identity
 from .editorial_geometry import EditorialGeometry
 from .review_application import _signature, _unchanged
@@ -30,10 +31,6 @@ from .save_validation import Ref, _parse
 from .selective_note_evidence import scan_note_geometry
 from .sticky_note_adapter import NOTE_AUTHOR, note_target
 from .structured_text import extract_page
-
-
-MAX_PROPOSALS = 512
-MAX_REPLY = 64
 
 
 def _invalid():
@@ -129,6 +126,8 @@ class TextualReviewWorker:
         self.order = ()
         self.planned = False
         self.claimed = set()
+        self.collected = set()
+        self.selected_pages = None
 
     @contextmanager
     def _frozen(self):
@@ -141,7 +140,8 @@ class TextualReviewWorker:
 
     def request(self, data: dict, text_service, identity) -> dict:
         action = data.get("action")
-        if action == "prepare" and set(data) <= {"action", "snapshot_id", "job_id", "characters", "max_bytes"}:
+        if action == "prepare" and set(data) <= {
+                "action", "snapshot_id", "job_id", "characters", "max_bytes", "first", "last"}:
             return self.prepare(data, text_service, identity)
         if (self.session is None or data.get("snapshot_id") != self.snapshot.snapshot_id
                 or data.get("job_id") != self.job_id):
@@ -177,6 +177,11 @@ class TextualReviewWorker:
         policy = BatchPolicy(data.get("characters", defaults.characters), data.get("max_bytes", defaults.max_bytes))
         if policy.max_bytes > defaults.max_bytes:
             raise _invalid()
+        if "first" in data or "last" in data:
+            first, last = data.get("first"), data.get("last")
+            if type(first) is not int or type(last) is not int or not 0 <= first <= last < self.snapshot.page_count:
+                raise _invalid()
+            self.selected_pages = range(first + 1, last + 2)
         started = perf_counter()
         with self._frozen() as frozen:
             self.order = tuple(frozen.page_xref(i) for i in range(frozen.page_count))
@@ -188,8 +193,11 @@ class TextualReviewWorker:
                                            tuple(contexts), layout=True)
             classified = classify_editorial(source)
             prepared = perf_counter()
+            pages = self.selected_pages
             batches = build_editorial_batches(classified, self.snapshot.sha256, policy,
-                                              session_id=self.snapshot.snapshot_id)
+                                              session_id=self.snapshot.snapshot_id,
+                                              pages=pages if pages is not None and len(pages) < frozen.page_count
+                                              else None)
             packed = perf_counter()
             self.geometry = EditorialGeometry(frozen, scan.pages)
             manifest = batches.manifest()
@@ -205,6 +213,8 @@ class TextualReviewWorker:
         content_hash = _manifest_hash({key: value for key, value in manifest.items()
                                       if key not in ("session_id", "extraction_id")})
         return {"batches": len(batches.batches), "extraction": self.snapshot.sha256,
+                **({"payload_bytes": [len(batch.payload) for batch in batches.batches]}
+                   if self.selected_pages is not None else {}),
                 "timing_ms": {"preparation": (prepared-started)*1000, "packing": (packed-prepared)*1000,
                               "binding": (perf_counter()-packed)*1000}, "scan_raw_pages": scan.raw_pages,
                 "manifest_sha256": manifest_hash, "manifest_content_sha256": content_hash}
@@ -212,11 +222,13 @@ class TextualReviewWorker:
     def add(self, data):
         batch, sha, proposals = data["batch"], data["sha256"], data["proposals"]
         if (type(batch) is not int or batch not in self.sent or sha != self.sent[batch]
-                or not isinstance(proposals, list) or not 0 < len(proposals) <= MAX_REPLY
-                or len(self.outcomes) + len(proposals) > MAX_PROPOSALS
+                or (self.selected_pages is not None and batch in self.collected)
+                or not isinstance(proposals, list)
                 or any(not isinstance(p, dict) or set(p) != {"proposal_id", "proposal"}
                        or not isinstance(p["proposal_id"], str) or not 0 < len(p["proposal_id"]) <= 128 for p in proposals)):
             raise _invalid()
+        if len(proposals) > MAX_BATCH_PROPOSALS or len(self.outcomes) + len(proposals) > MAX_SESSION_PROPOSALS:
+            raise ReviewError("REVIEW_PROPOSAL_LIMIT", "Limite tecnico di proposte raggiunto.")
         results = []
         try:
             with self._frozen() as frozen:
@@ -225,22 +237,27 @@ class TextualReviewWorker:
                     slot = len(self.outcomes) + len(results)
                     location = self.session.resolve(self.session.binding(batch), self.session.batches[batch],
                                                     str(slot), item["proposal"])
+                    status, diagnostic = location.status, location.diagnostic
+                    if status == "applicable" and not self.in_selection(self.page_for(location)):
+                        status, diagnostic = "outside_selection", "target_page_not_selected"
                     results.append(_Outcome(slot, item["proposal_id"], batch,
                                             proposal_identity(self.job_id, str(batch), slot), location,
-                                            location.status, location.diagnostic))
-                    if location.status == "applicable":
+                                            status, diagnostic))
+                    if status == "applicable":
                         page = self.page_for(location)
                         if page not in self.proofs:
                             self.proofs[page] = _base_signature(frozen[page-1])
         finally:
             self.geometry.document = None
         self.outcomes.extend(results)
+        self.collected.add(batch)
         return {"collected": len(results)}
 
     def plan(self):
         locations = tuple(row.location for row in self.outcomes)
+        applicable = tuple(row.location for row in self.outcomes if row.status == "applicable")
         blocked, repeats = set(), set()
-        for first, second, kind in proposal_conflicts(locations):
+        for first, second, kind in iter_proposal_conflicts(applicable):
             a, b = int(first), int(second)
             if kind == "duplicate":
                 repeats.add(b)
@@ -268,6 +285,9 @@ class TextualReviewWorker:
             return location.caret.page
         return location.native[0].page
 
+    def in_selection(self, page: int) -> bool:
+        return self.selected_pages is None or page in self.selected_pages
+
     def check_live(self, service, identity, page=None):
         self.snapshots.checked_snapshot(self.snapshot.snapshot_id)
         pdf = service.document
@@ -285,6 +305,8 @@ class TextualReviewWorker:
             raise _invalid()
         row = self.outcomes[slot]
         page = self.page_for(row.location)
+        if not self.in_selection(page):
+            raise _invalid()
         started = perf_counter()
         self.check_live(service, identity, page)
         context = CommandContext(data["command_id"], service.document_id, service.generation,

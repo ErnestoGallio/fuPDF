@@ -5,11 +5,11 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit,
-                               QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox,
+                               QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
 from ..services.review_contract.metrics import DEFAULT_MODEL, SOL_MODEL, TERRA_MODEL
-from ..services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
+from ..services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
 from .document_session import Lifecycle
 from .review_controller import ReviewController
 from .ui_chrome import COLORS, icon
@@ -26,9 +26,33 @@ DIAGNOSTICS = {
     "persistence_failed": "Impossibile aggiornare l’archivio locale.",
     "review_recovery_unavailable": "Impossibile ricostruire il report dai risultati conservati.",
     "worker_unavailable": "Processo PDF non disponibile.",
+    "response_incomplete": "Risposta del modello incompleta.",
+    "response_refused": "Il modello ha rifiutato la richiesta.",
+    "invalid_proposal_json": "Il modello ha restituito un JSON non valido.",
+    "invalid_proposal_envelope": "La risposta non contiene l’array di proposte richiesto.",
+    "batch_proposal_limit": "Superato il limite di proposte del batch.",
+    "session_proposal_limit": "Raggiunto il limite di proposte o di dimensione della sessione.",
+    "proposal_size_limit": "La risposta supera il limite di dimensione.",
+    "connection_timeout": "Tempo di connessione scaduto.",
+    "remote_outcome_unknown": "Il provider non ha confermato l’esito della richiesta.",
+    "model_context_exceeded": "L’input e la risposta prevista superano il contesto del modello.",
 }
 BATCH_STATES = {"failed": "Fallito", "uncertain": "Esito API incerto",
-                "cancelled": "Interrotto", "too_large": "Estratto troppo grande"}
+                "cancelled": "Interrotto", "too_large": "Estratto troppo grande", "not_reviewed": "Non revisionato"}
+TEXTUAL_PHASES = {
+    "textual_preparation": "Preparazione del testo e generazione dei batch…",
+    "textual_batches": "Revisione dei batch…",
+    "textual_localization": "Localizzazione e pianificazione delle correzioni…",
+}
+MULTIMODAL_NOTICE = (
+    "L’avvio invia a OpenAI le pagine fisiche selezionate e le pagine adiacenti di contesto. "
+    "L’uso dell’API può comportare un costo."
+)
+TEXTUAL_NOTICE = (
+    "L’avvio invia a OpenAI il testo estratto in formato JSON. Sono inclusi i blocchi che attraversano "
+    "l’intervallo e le note pertinenti, anche su altre pagine. Le annotazioni restano nelle pagine "
+    "selezionate. Il PDF resta sul computer. L’uso dell’API può comportare un costo."
+)
 CREDENTIAL_STATES = {
     "unchecked": "Stato della chiave non disponibile.",
     "vault": "Chiave configurata in Windows.",
@@ -120,12 +144,11 @@ class ReviewDialog(QDialog):
             field.setTabChangesFocus(True)
             self.context[key] = field
             form.addRow(label, field)
-        self.notice = QLabel(
-            "L’avvio invia a OpenAI le pagine fisiche selezionate e le pagine adiacenti di contesto. "
-            "L’uso dell’API può comportare un costo.", self.configuration)
-        self.notice.setWordWrap(True)
-        form.addRow(self.notice)
         layout.addWidget(self.configuration)
+        self.notice = QLabel(self)
+        self.notice.setWordWrap(True)
+        self.notice.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+        layout.addWidget(self.notice)
 
         self.progress = QLabel(self)
         self.progress.setWordWrap(True)
@@ -190,6 +213,7 @@ class ReviewDialog(QDialog):
         self.resume_button.clicked.connect(lambda: controller.resume_application(self.document_id))
         self.report_button.clicked.connect(self._open_archive)
         self.close_button.clicked.connect(self.close)
+        self.profile.currentIndexChanged.connect(self.refresh)
         self.page_mode.currentIndexChanged.connect(self.refresh)
         self.first_page.valueChanged.connect(lambda: self._page_changed(self.first_page, self.last_page))
         self.last_page.valueChanged.connect(lambda: self._page_changed(self.last_page, self.first_page))
@@ -322,6 +346,11 @@ class ReviewDialog(QDialog):
             status = batch["status"]
             if status == "completed":
                 continue
+            if report.get("profile") == TEXTUAL_PROMPT_PROFILE:
+                detail = DIAGNOSTICS.get(batch.get("error"))
+                text = f"Batch {batch['batch']} · {BATCH_STATES.get(status, 'Senza esito')}"
+                QListWidgetItem(f"{text} · {detail}" if detail else text, self.batches)
+                continue
             first, last = batch["target_pages"][0] + 1, batch["target_pages"][-1] + 1
             pages = f"Pagina {first}" if first == last else f"Pagine {first}–{last}"
             row = QListWidgetItem(f"{pages} · {BATCH_STATES.get(status, 'Senza esito')}", self.batches)
@@ -338,10 +367,13 @@ class ReviewDialog(QDialog):
         report = entry.report if entry is not None and not preparing else None
         ready = session is not None and session.lifecycle == Lifecycle.READY
         running = controller.busy(self.document_id)
+        textual = entry is not None and entry.job.settings.profile == TEXTUAL_PROMPT_PROFILE
         limits = self.page_mode.currentIndex() == 1
         self.document.setText(Path(session.canonical_path).name if session is not None else
                               entry.title if entry is not None else "Documento chiuso")
         self.configuration.setVisible(ready and not running)
+        self.notice.setVisible(ready and not running)
+        self.notice.setText(TEXTUAL_NOTICE if self.profile.currentData() == TEXTUAL_PROMPT_PROFILE else MULTIMODAL_NOTICE)
         self.limits.setVisible(limits)
         self.configuration.layout().labelForField(self.limits).setVisible(limits)
         self.start_button.setVisible(ready and not running)
@@ -351,19 +383,23 @@ class ReviewDialog(QDialog):
         self.stop_button.setVisible(running)
         self.stop_button.setEnabled(not (entry and entry.stopping) and not controller.closing)
         self.resume_button.setVisible(controller.can_resume_application(self.document_id))
-        self.report_button.setVisible(report is not None and "cycle" in report)
+        self.report_button.setVisible(report is not None and not report.get("archive_error")
+                                      and ("cycle" in report or "binding" in report))
         state = controller.errors.get(self.document_id, "")
         if not state:
             if running:
                 state = ("Interruzione in corso…" if entry and entry.stopping else
                          "Preparazione…" if preparing else
                          "Applicazione delle annotazioni…" if entry and entry.phase == "application" else
+                         TEXTUAL_PHASES[entry.phase] if entry and entry.phase in TEXTUAL_PHASES else
                          "Analisi in corso…" if entry and entry.progress is not None else "Preparazione…")
             elif report is not None:
                 state = JOB_STATES.get(report["status"], "Errore")
                 error = report.get("error")
                 if error:
                     state += " · " + DIAGNOSTICS.get(error, "La revisione richiede attenzione.")
+                if report.get("archive_error"):
+                    state += " · " + DIAGNOSTICS["persistence_failed"]
                 application = report.get("application", {})
                 if application.get("status") in ("interrupted", "failed"):
                     state += (" · Applicazione interrotta" if application["status"] == "interrupted"
@@ -380,7 +416,17 @@ class ReviewDialog(QDialog):
         self.state.setVisible(bool(state))
         progress = entry.progress if entry is not None and not preparing else None
         self.progress.setVisible(progress is not None or running)
-        if progress is not None:
+        if progress is not None and textual:
+            details = (f"Modello del job {MODEL_NAMES[entry.job.settings.model]} · Pagine richieste {progress.pages_total}\n"
+                       f"Batch riusciti {progress.batches_completed}/{progress.batches_total} · "
+                       f"Batch senza esito {progress.batches_failed}\n"
+                       f"Proposte ricevute {progress.corrections}\n"
+                       f"Stima prudenziale {_cost(progress.planned_cost_usd, 0)} · "
+                       f"Costo da consumo API {_cost(progress.cost_usd, progress.unknown_cost_attempts)}")
+            if running and progress.rate_waiting_batches and not entry.stopping:
+                details += f"\nBatch in attesa per limiti API {progress.rate_waiting_batches}"
+            self.progress.setText(details)
+        elif progress is not None:
             details = (f"Modello del job {MODEL_NAMES[entry.job.settings.model]}\n"
                        f"Pagine analizzate {progress.pages_analyzed}/{progress.pages_total} · "
                        f"Batch riusciti {progress.batches_completed}/{progress.batches_total}\n"
@@ -395,7 +441,14 @@ class ReviewDialog(QDialog):
                                   "Avanzamento e costo stimato non disponibili.")
         app = (report or {}).get("application")
         self.summary.setVisible(app is not None)
-        if app is not None:
+        if app is not None and textual:
+            counts = app["counts"]
+            self.summary.setText(
+                f"Applicate {app['applied']} · Rifiutate {app['rejected']} · "
+                f"Non supportate {counts.get('unsupported', 0)}\n"
+                f"Duplicati {counts.get('duplicate', 0)} · Conflitti {counts.get('conflict', 0)} · "
+                f"Non tentate {counts.get('not_attempted', 0)} · Incerte {counts.get('uncertain', 0)}")
+        elif app is not None:
             self.summary.setText(
                 f"Pagine non analizzate {app.get('pages_not_analyzed', '—')} · "
                 f"Applicate {app.get('applied', '—')} · Già applicate {app.get('already_applied', '—')}\n"

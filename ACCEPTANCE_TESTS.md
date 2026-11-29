@@ -1486,6 +1486,31 @@ the annotation placements. Record Acrobat and InDesign results separately.
 The InDesign check uses each unchanged source and its matching export and
 requires exact text after `Accept` for each native correction type.
 
+## M26.6b — Production textual application
+
+**AT-TEXTPROD-01 — Profile and provider contract.** Launch the textual profile
+with a fake transport. Verify the approved prompt, nonblank editorial context,
+exact M26.4b JSON, absence of files and local diagnostics in the request, and
+local batch binding. Exercise empty, mixed-validity, malformed and incomplete
+replies. Repeat the multimodal launch and cost checks.
+
+**AT-TEXTPROD-02 — Physical selection and native lifecycle.** Check one page,
+an interval and the entire document. Verify whole multipage readings, inclusion
+of linked outside notes and rejection of targets outside the selection. Cover
+all four actions, Unicode and significant replacement spaces, and Save As and
+reopen. Inspect native types, linked reasons and source page contents.
+
+**AT-TEXTPROD-03 — Scheduling, limits and outcomes.** Exercise rate limits,
+timeout retry, cancellation, document switching, duplicate and conflicting
+replies, partial success and explicit limits. Verify planning and usage-based
+costs separately. Confirm planning finishes before the first native change.
+
+**AT-TEXTPROD-04 — Real model and Adobe gates.** Run user-authorized reviews on
+narrative and note-bearing samples. Record response shape, editorial quality,
+localization, elapsed time and usage separately. Repeat the applicable Acrobat
+and InDesign checks from AT-TEXTAPP-04 on production-route annotations before
+claiming interoperability.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

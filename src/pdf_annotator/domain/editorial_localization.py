@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from math import hypot
 from time import perf_counter
-from typing import Literal, Protocol
+from typing import Iterator, Literal, Protocol
 from unicodedata import category, normalize
 
 from .editorial_batches import EditorialBatchSet, _boundaries
@@ -57,7 +57,10 @@ class Proposal:
         reason=plain_text(payload.get('reason'))
         if not reason.strip():
             raise ValueError('missing_reason')
-        return cls(plain_text(payload.get('id')),action,reason,**fields)
+        item_id = plain_text(payload.get('id'))
+        for value in (item_id, reason, *fields.values()):
+            value.encode("utf-8")
+        return cls(item_id,action,reason,**fields)
 
 
 @dataclass(frozen=True, slots=True)
@@ -397,7 +400,10 @@ class EditorialLocalizer:
 
 def proposal_conflicts(results: tuple[EditorialLocation,...]) -> tuple[tuple[str,str,str],...]:
     """Flag overlaps without deciding which proposal should survive."""
-    conflicts=[]
+    return tuple(iter_proposal_conflicts(results))
+
+
+def iter_proposal_conflicts(results: tuple[EditorialLocation, ...]) -> Iterator[tuple[str, str, str]]:
     for i,a in enumerate(results):
         if a.status!='applicable': continue
         for b in results[i+1:]:
@@ -417,5 +423,4 @@ def proposal_conflicts(results: tuple[EditorialLocation,...]) -> tuple[tuple[str
                 kind='overlap'
             else:
                 continue
-            conflicts.append((a.proposal_id,b.proposal_id,kind))
-    return tuple(conflicts)
+            yield a.proposal_id,b.proposal_id,kind

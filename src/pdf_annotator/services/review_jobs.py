@@ -22,7 +22,7 @@ from .review_batches import (
 )
 from .review_contract.corrections import parse_corrections
 from .review_contract.metrics import DEFAULT_MODEL, SOL_MODEL, STANDARD_RATES, Rates, estimated_cost, get_usage
-from .review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
+from .review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES, TEXTUAL_PROMPT_PROFILE
 from .review_contract.responses import (
     PageInterval, RunFailure, compose_mapped_prompt, normalize_context, request_body, response_text,
 )
@@ -34,6 +34,7 @@ from ..worker.client import WorkerClient
 
 
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
+TEXTUAL_OUTPUT_TOKENS = 16_384
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,7 @@ class ReviewProgress:
     cost_usd: Decimal | None = None
     unknown_cost_attempts: int = 0
     rate_waiting_batches: int = 0
+    planned_cost_usd: Decimal | None = None
 
     @classmethod
     def from_report(cls, report: dict, retrying: frozenset[str] = frozenset()) -> "ReviewProgress":
@@ -234,6 +236,8 @@ class ReviewScheduler:
               application: DeferredReviewApplication | None = None) -> ReviewJob:
         if not project:
             raise ValueError("Expected an opaque project or credential ID")
+        if settings.profile == TEXTUAL_PROMPT_PROFILE:
+            raise ValueError("Textual review requires the textual entry point")
         effective = normalize_context({} if context is None else context)
         self._check_metadata(transport, settings, effective)
         with self._lock:
@@ -274,21 +278,30 @@ class ReviewScheduler:
             return job.future
 
     def start_textual(self, client: WorkerClient, simulator, submit, *, characters: int | None = None,
-                      max_bytes: int | None = None) -> ReviewJob:
-        """Internal M26 entry point. It never constructs a provider transport."""
+                      max_bytes: int | None = None, transport: ReviewTransport | None = None,
+                      settings: ReviewSettings = ReviewSettings(profile=TEXTUAL_PROMPT_PROFILE,
+                                                                max_output_tokens=TEXTUAL_OUTPUT_TOKENS),
+                      project: str = "", context: dict[str, str] | None = None,
+                      first: int = 0, last: int | None = None) -> ReviewJob:
+        """Start a provider review or run the local replay through the same worker path."""
         from .textual_review import run_textual
 
-        if not callable(simulator):
-            raise ValueError("Expected a local response simulator")
+        if settings.profile != TEXTUAL_PROMPT_PROFILE or (
+                (transport is None and not callable(simulator))
+                or (transport is not None and (simulator is not None or not project))):
+            raise ValueError("Expected a textual provider or a local response simulator")
+        effective = normalize_context({} if context is None else context)
+        if transport is not None:
+            self._check_metadata(transport, settings, effective)
         with self._lock:
             if self._shutdown is not None or any(job._worker.client is client for job in self._jobs.values()):
                 raise ValueError("Review scheduler or document already in use")
             job_id = uuid4().hex
-            job = ReviewJob(job_id, ReviewStore(self.root / job_id), ReviewSettings(), ReviewWorker(client),
-                            "textual-simulation", None, {})
+            job = ReviewJob(job_id, ReviewStore(self.root / job_id), settings, ReviewWorker(client),
+                            project or "textual-simulation", transport, effective)
             job._textual = True
             self._jobs[job_id] = job
-            job.future = self._submit(run_textual(job, simulator, submit, self._try_release, characters, max_bytes))
+            job.future = self._submit(run_textual(self, job, simulator, submit, first, last, characters, max_bytes))
             return job
 
     async def _resume_application(self, job: ReviewJob) -> dict:

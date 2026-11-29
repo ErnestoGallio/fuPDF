@@ -106,7 +106,7 @@ def test_configuration_and_explicit_launch(window, pdf_fixture_copy, tmp_path, i
     dialog = show_dialog(window)
     assert window.reviews._scheduler is None and not transport.calls
     assert dialog.profile.currentData() == "schoolbook"
-    assert dialog.profile.currentText() == "Libri scolastici"
+    assert dialog.profile.currentText() == "Revisione multimodale (scolastica)"
     assert dialog.model.currentData() == TERRA_MODEL
     assert dialog.page_mode.currentText() == "Intero documento"
     if interval:

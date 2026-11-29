@@ -1,4 +1,4 @@
-"""Registry of general editorial prompts available to the review CLI."""
+"""Profiles available in the review dialog."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +11,8 @@ class PromptProfile:
 
 
 DEFAULT_PROMPT_PROFILE = "schoolbook"
+TEXTUAL_PROMPT_PROFILE = "textual"
 PROMPT_PROFILES = {
-    "schoolbook": PromptProfile("Libri scolastici", Path(__file__).with_name("prompt.txt")),
+    DEFAULT_PROMPT_PROFILE: PromptProfile("Revisione multimodale (scolastica)", Path(__file__).with_name("prompt.txt")),
+    TEXTUAL_PROMPT_PROFILE: PromptProfile("Revisione testuale", Path(__file__).with_name("textual_prompt.txt")),
 }

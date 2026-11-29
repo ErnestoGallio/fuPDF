@@ -205,6 +205,7 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
         assets / "branding/fupdf.ico",
         assets / "branding/fupdf.png",
         Path("pdf_annotator/services/review_contract/prompt.txt"),
+        Path("pdf_annotator/services/review_contract/textual_prompt.txt"),
     ):
         verify_asset(relative, root / "src" / relative)
     translation_dir = site / "PySide6/translations"
