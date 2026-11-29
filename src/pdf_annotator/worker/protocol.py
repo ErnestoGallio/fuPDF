@@ -55,6 +55,7 @@ class Operation(str, Enum):
     REVIEW_LOCALIZE = "review_localize"
     REVIEW_CONFIRM = "review_confirm"
     REVIEW_LOOKUP = "review_lookup"
+    REVIEW_TEXTUAL = "review_textual"
     ANNOTATION_SPIKE = "annotation_spike"
     SAVE_SPIKE = "save_spike"
     SAVE = "save"
@@ -65,7 +66,7 @@ class Operation(str, Enum):
 
 REVIEW_OPERATIONS = (Operation.REVIEW_SNAPSHOT, Operation.REVIEW_EXTRACT,
                      Operation.REVIEW_RELEASE_EXTRACT, Operation.REVIEW_RELEASE,
-                     Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM, Operation.REVIEW_LOOKUP,
+                     Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM, Operation.REVIEW_LOOKUP, Operation.REVIEW_TEXTUAL,
                      Operation.STRUCTURED_TEXT_PAGE)
 
 

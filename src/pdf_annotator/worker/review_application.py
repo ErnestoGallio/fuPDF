@@ -4,7 +4,7 @@ from dataclasses import asdict, replace
 from hashlib import sha256
 import hmac
 from secrets import token_bytes
-from typing import Any
+from typing import Any, Callable
 
 import pymupdf
 
@@ -69,6 +69,7 @@ class ReviewApplicationWorker:
         self._snapshots = snapshots
         self._key = token_bytes(32)
         self._authorized: AnnotationCommand | None = None
+        self._guard: Callable[[], None] | None = None
 
     def _base(self, data: dict, *, confirmed: bool = False) -> tuple:
         keys = {"snapshot_id", "job_id", "annotation_id", "proposal"}
@@ -101,7 +102,7 @@ class ReviewApplicationWorker:
         return {"location": proof, "seal": self._seal(data, proof)}
 
     def confirm(self, data: dict, service: WorkerTextService, identity: FileIdentity) -> dict:
-        self._authorized = None
+        self.clear()
         snapshot, annotation_id, proposal, number = self._base(data, confirmed=True)
         proof = data["location"]
         if not hmac.compare_digest(data["seal"], self._seal(data, proof)):
@@ -141,13 +142,16 @@ class ReviewApplicationWorker:
     def authorize(self, command: AnnotationCommand, adapter: Any, identity: FileIdentity) -> None:
         if self._authorized != command:
             raise DomainValidationError(MutationErrorCode.STALE_TEXT_TARGET)
-        self._authorized = None
+        guard = self._guard
+        self.clear()
         try:
             self._snapshots.checked_snapshot(command.context.review_snapshot_id)
         except ReviewError:
             raise DomainValidationError(MutationErrorCode.REVIEW_DOCUMENT_CHANGED) from None
         if not _unchanged(identity):
             raise DomainValidationError(MutationErrorCode.REVIEW_DOCUMENT_CHANGED)
+        if guard is not None:
+            guard()
         if adapter.review_owned(command.annotation_id.value) is not None:
             raise DomainValidationError(MutationErrorCode.DUPLICATE_COMMAND)
         if isinstance(command.target, (TextRangeTarget, TextInsertionTarget)) and any(
@@ -177,5 +181,10 @@ class ReviewApplicationWorker:
             others = tuple(xref for xref in group.components if xref != root)
         return {"pdf_nm": annotation_id, "xref": root, "associated_xrefs": others}
 
+    def permit(self, command: AnnotationCommand, guard: Callable[[], None]) -> None:
+        self._authorized = command
+        self._guard = guard
+
     def clear(self) -> None:
         self._authorized = None
+        self._guard = None

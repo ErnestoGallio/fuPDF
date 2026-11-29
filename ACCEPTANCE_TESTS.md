@@ -1464,6 +1464,28 @@ overlays, and measure validation, search, ledger and geometry costs and
 cache reuse. Verify repeated-note target keys and conflicts. Run only
 pertinent regressions.
 
+## M26.6a — Simulated textual application
+
+**AT-TEXTAPP-01 — Bound worker pipeline.** Replay the 22 M26.5 proposals
+through the Qt bridge and dedicated PDF worker. Compare the sent payload
+hashes and localized pages. Preserve the 14 applicable, two unsupported
+multipage and six rejected outcomes. Keep PyMuPDF out of the GUI process.
+
+**AT-TEXTAPP-02 — Native lifecycle.** Cover all four actions, multiline
+ranges, note targeting, precise Caret, reasons, author and linked objects.
+Verify dirty state, undo/redo, group deletion, normal Save As and reopen.
+Compare the source and saved page contents and check for orphan objects.
+
+**AT-TEXTAPP-03 — Session safety.** Exercise duplicates across batches,
+incompatible corrections, a compatible comment, changes to the target page,
+tab isolation, cancellation, and rollback after a native group failure.
+Successful annotation-only changes preserve eligibility of later proposals.
+
+**AT-TEXTAPP-04 — Visual and Adobe gates.** Render the saved PDFs and inspect
+the annotation placements. Record Acrobat and InDesign results separately.
+The InDesign check uses each unchanged source and its matching export and
+requires exact text after `Accept` for each native correction type.
+
 ## M23.2 — Highlight colors
 
 ### AT-HLC-01 — Creation palette

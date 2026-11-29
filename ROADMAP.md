@@ -912,5 +912,15 @@ validation and M26_5_REPORT.md. Leave M26.5 uncommitted.
 
 ### M26.6 — Application integration
 
-Integrate validated textual review behind explicit authorization and exercise
-application lifecycle and applicable interoperability gates.
+#### M26.6a — Simulated native annotations
+
+Consolidate M26.5 locally. Target AT-TEXTAPP-01..04. Integrate simulated
+replies through the review scheduler, owning PDF worker and native annotation
+services. Replay the 22 sealed cases and deliver diagnostic PDFs and
+M26_6A_REPORT.md. Leave M26.6a uncommitted.
+
+#### M26.6b — Production textual route
+
+After separate authorization, connect the validated route to provider and
+user-facing configuration. Repeat the applicable manual interoperability
+gates before making compatibility claims.

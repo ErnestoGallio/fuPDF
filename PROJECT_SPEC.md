@@ -392,8 +392,15 @@ Paragraph quality work previously considered for M25.2b.4b moves to M26.2.
   existing ledger and acquire only requested native glyph geometry. Keep
   text, geometry and native representability as distinct outcomes. Keep
   model-facing proposals free of offsets and geometry.
-- **M26.6 — Application integration.** Integrate the validated textual route
-  as an explicitly started review with its own authorization and manual gates.
+- **M26.6a — Simulated application integration.** An internal start runs the
+  M26 textual pipeline on a worker-owned snapshot and accepts only simulated
+  replies bound to the exact batch. Plan across all replies, deduplicate
+  equivalent targets and withhold conflicting corrections. Apply eligible
+  proposals through the native annotation commands and ordinary document
+  history and save. The existing modes remain available through their
+  current entry points.
+- **M26.6b — Production activation.** The textual review entry point, provider
+  connection and applicable interoperability gates require separate approval.
 
 M26.1–M26.5 are explicit offline routes. The historical M24, M25 and M26.2a
 reconstruction remains available. M26.6 and later phases require separate
@@ -412,6 +419,10 @@ M21.2 adds offline review preparation only. The existing owner may serialize an 
 M21.4 uses the same disposable snapshot instance, in read-only use, to localize
 one proposal in the owning worker. Live targets are reconfirmed on the current
 generation and applied by the existing annotation command path.
+
+M26.6a uses one disposable read-only instance at a time in the owning worker.
+Each preparation or reply request closes it before returning. The session
+retains the extraction bindings and bounded geometry cache as plain data.
 
 A short-lived **validation process** is allowed only for validating a temporary PDF produced during a safe full-save fallback. It must not mutate the live session document, must open only the temporary candidate file, and must terminate immediately after validation. This is not a render pool and does not relax the one persistent worker per open document rule.
 

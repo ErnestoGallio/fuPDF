@@ -88,7 +88,7 @@ class ReviewJob:
     settings: ReviewSettings
     _worker: ReviewWorker = field(repr=False)
     _project: str = field(repr=False)
-    _transport: ReviewTransport = field(repr=False)
+    _transport: ReviewTransport | None = field(repr=False)
     _context: dict[str, str] = field(repr=False)
     _application: DeferredReviewApplication | None = field(default=None, repr=False)
     phase: str = field(default="analysis", init=False)
@@ -102,13 +102,14 @@ class ReviewJob:
     _unpublished_status: str | None = field(default=None, init=False)
     _base_tokens: int = field(default=0, init=False)
     _extract_hashes: dict[tuple, str] = field(default_factory=dict, init=False, repr=False)
+    _textual: bool = field(default=False, init=False, repr=False)
 
     def cancel(self) -> None:
         self._cancel.set()
 
     @property
     def can_retry(self) -> bool:
-        return (self.future.done() and self.snapshot is not None and self._closing is None
+        return (not self._textual and self.future.done() and self.snapshot is not None and self._closing is None
                 and not self._worker.unavailable)
 
     @property
@@ -254,7 +255,7 @@ class ReviewScheduler:
         if transport is not None:
             self._check_metadata(transport, job.settings, job._context)
         with self._lock:
-            if (self._shutdown is not None or self._jobs.get(job.job_id) is not job
+            if (job._textual or self._shutdown is not None or self._jobs.get(job.job_id) is not job
                     or job._closing is not None or not job.future.done() or job.snapshot is None):
                 raise ValueError("Review snapshot is not available for retry")
             job._cancel.clear()
@@ -271,6 +272,24 @@ class ReviewScheduler:
             job._cancel.clear()
             job.future = self._submit(self._resume_application(job))
             return job.future
+
+    def start_textual(self, client: WorkerClient, simulator, submit, *, characters: int | None = None,
+                      max_bytes: int | None = None) -> ReviewJob:
+        """Internal M26 entry point. It never constructs a provider transport."""
+        from .textual_review import run_textual
+
+        if not callable(simulator):
+            raise ValueError("Expected a local response simulator")
+        with self._lock:
+            if self._shutdown is not None or any(job._worker.client is client for job in self._jobs.values()):
+                raise ValueError("Review scheduler or document already in use")
+            job_id = uuid4().hex
+            job = ReviewJob(job_id, ReviewStore(self.root / job_id), ReviewSettings(), ReviewWorker(client),
+                            "textual-simulation", None, {})
+            job._textual = True
+            self._jobs[job_id] = job
+            job.future = self._submit(run_textual(job, simulator, submit, self._try_release, characters, max_bytes))
+            return job
 
     async def _resume_application(self, job: ReviewJob) -> dict:
         if job._unpublished_status is not None:

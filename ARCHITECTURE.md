@@ -858,6 +858,32 @@ Whole-item comments can use M20 page fallback when a single page is known.
 A stable native target key supports conflict detection across batches.
 There are no PDF mutations in the offline resolver.
 
+### M26.6a simulated textual application
+
+An internal `ReviewApplicationBridge` entry point uses the existing review
+scheduler, snapshot store, worker client and Qt mutation handoff. Each review
+prepares its complete M26 extraction and batching once in the owning worker.
+Preparation and each batch reply may open a single disposable read-only PDF
+on that thread. Close it before returning. The worker retains the local
+ledger, batch bindings and bounded geometry cache until snapshot release or
+document shutdown. Transport exact batch bytes and SHA-256 to the simulator
+on demand and return compact outcomes. Native ranges and localization
+geometry stay in the worker until conversion to ordinary command targets.
+
+Plan across all replies before the first mutation. Equivalent native targets
+and operations are applied once. Withhold all incompatible corrections for a
+shared range or Caret. Editorial comments can coexist with corrections.
+Preserve diagnostics for rejected and multipage operations. The existing
+single-page M20 fallback applies only to comments.
+
+Bind the job to the snapshot stamp, document id, generation, file identity
+and page xref order. Compare the targeted page's canonical geometry, content
+streams and effective resource graph with the snapshot at confirmation and
+again at dispatch. Annotation-only edits preserve the binding. A changed
+source, page tree or target page stops further application. The existing
+one-use worker permit authorizes normal M19 commands and transaction rollback.
+Cancellation stops new application and preserves acknowledged history.
+
 ### 5.1 Intra-document priority classes
 
 1. `VISIBLE_RENDER` — current visible page(s)

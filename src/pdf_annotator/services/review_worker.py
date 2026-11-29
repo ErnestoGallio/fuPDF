@@ -122,6 +122,9 @@ class ReviewWorker:
     async def lookup(self, data: dict, stopping: Callable[[], bool]) -> dict:
         return (await self._request(Operation.REVIEW_LOOKUP, data, stopping)).payload
 
+    async def textual(self, data: dict, stopping: Callable[[], bool]) -> dict:
+        return await self._application_request(Operation.REVIEW_TEXTUAL, data, stopping)
+
     async def _application_request(self, operation: Operation, data: dict,
                                    stopping: Callable[[], bool]) -> dict:
         try:

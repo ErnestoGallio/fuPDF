@@ -134,11 +134,15 @@ class WorkerTextService:
 
     def _confirm_range(self, index: TextPageIndex, anchor_index: int, focus_index: int) -> TextRangeTarget:
         target = self._resolve_indices(index, anchor_index, focus_index)
+        self.remember_confirmed(target)
+        return target
+
+    def remember_confirmed(self, target: TextRangeTarget | TextInsertionTarget) -> None:
+        """Retain an owner-verified target for the existing native adapter's check."""
         self._confirmed[target.target_id] = target
         self._confirmed.move_to_end(target.target_id)
         while len(self._confirmed) > CONFIRMED_RANGE_LIMIT:
             self._confirmed.popitem(last=False)
-        return target
 
     def resolve_insertion(self, payload: dict[str, Any]) -> tuple[str, TextInsertionTarget | None]:
         """Confirm an explicit M6 character side, including either side of line ends.
@@ -170,9 +174,7 @@ class WorkerTextService:
             "" if before else char.text, char.text if before else "",
             index.page_text_id, position,
             char.quad.upper_left if before else char.quad.upper_right)
-        self._confirmed[target.target_id] = target
-        while len(self._confirmed) > CONFIRMED_RANGE_LIMIT:
-            self._confirmed.popitem(last=False)
+        self.remember_confirmed(target)
         return "confirmed", target
 
     def require_confirmed(self, target: TextRangeTarget | TextInsertionTarget) -> None:

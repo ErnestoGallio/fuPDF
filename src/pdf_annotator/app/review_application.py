@@ -37,13 +37,24 @@ class ReviewApplicationBridge(QObject):
 
     def start(self, scheduler: ReviewScheduler, document_id: str, transport: ReviewTransport,
               **options) -> ReviewJob:
+        session = self._available(document_id)
+        job = scheduler.start(session.worker, transport, application=self._application, **options)
+        self._jobs[document_id] = scheduler, job
+        return job
+
+    def start_textual(self, scheduler: ReviewScheduler, document_id: str, simulator, **budget) -> ReviewJob:
+        """Run the simulated textual review through the normal Qt mutation handoff."""
+        session = self._available(document_id)
+        job = scheduler.start_textual(session.worker, simulator, self.submit, **budget)
+        self._jobs[document_id] = scheduler, job
+        return job
+
+    def _available(self, document_id):
         session = self._manager.sessions.get(document_id)
         if (session is None or session.lifecycle != Lifecycle.READY or session.worker is None
                 or self._manager.shutting_down or document_id in self._jobs):
             raise ValueError("Review requires an available document session")
-        job = scheduler.start(session.worker, transport, application=self._application, **options)
-        self._jobs[document_id] = scheduler, job
-        return job
+        return session
 
     def close(self, document_id: str) -> Future | None:
         entry = self._jobs.pop(document_id, None)

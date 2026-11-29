@@ -155,7 +155,7 @@ class WorkerClient:
                 if (self._review_paused or not isinstance(self.fixture, DocumentSource)
                         or self._review_request_id is not None
                         or (operation in (Operation.REVIEW_EXTRACT, Operation.REVIEW_LOCALIZE,
-                                          Operation.REVIEW_CONFIRM, Operation.STRUCTURED_TEXT_PAGE,
+                                          Operation.REVIEW_CONFIRM, Operation.REVIEW_TEXTUAL, Operation.STRUCTURED_TEXT_PAGE,
                                           ) and self._records)):
                     return None
                 if operation == Operation.REVIEW_SNAPSHOT and payload:
@@ -253,7 +253,7 @@ class WorkerClient:
             # The validator has its own bounded lifetime. Never kill its owner
             # at the ordinary render timeout while an atomic save is running.
             long_pdf_io = request.operation in (Operation.SAVE, Operation.REVIEW_SNAPSHOT, Operation.REVIEW_EXTRACT,
-                                                Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM)
+                                                Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM, Operation.REVIEW_TEXTUAL)
             timeout = max(self._request_timeout, 600) if long_pdf_io else self._request_timeout
             if monotonic() - started > timeout:
                 raise TimeoutError("Request deadline")

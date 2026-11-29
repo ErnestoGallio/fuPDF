@@ -27,7 +27,7 @@ class EditorialGeometry:
         self.cache_hits=0
 
     def _page(self,page_number: int):
-        if not 1<=page_number<=len(self.pages):
+        if self.document is None or not 1<=page_number<=len(self.pages):
             raise GeometryUnavailable('page_out_of_range')
         return self.document[page_number-1]
 

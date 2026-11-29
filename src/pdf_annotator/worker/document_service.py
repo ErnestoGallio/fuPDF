@@ -112,7 +112,7 @@ def document_worker_main(conn: Any, document_id: str, source: DocumentSource) ->
 
 def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                         mutation_adapter=None, mutation_adapter_factory=None,
-                        prepare_annotation_command=None) -> None:
+                        prepare_annotation_command=None, textual_geometry_factory=None) -> None:
     """One live Document on the spawned process's main thread, until CLOSE/EOF."""
     import pymupdf
     from pathlib import Path
@@ -133,6 +133,7 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
     annotation_inventory = None
     review_store = None
     review_application = None
+    textual_review = None
     generation = 1
     current_identity = source.identity
 
@@ -204,6 +205,8 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                     if request.operation == Operation.REVIEW_RELEASE and set(data) == {"snapshot_id"}:
                         review_store.release(data["snapshot_id"])
                         review_application.clear()
+                        if textual_review is not None:
+                            textual_review.clear()
                     elif request.operation == Operation.REVIEW_RELEASE_EXTRACT and set(data) == {"snapshot_id", "extract_id"}:
                         payload = {"released": review_store.release_extract(data["snapshot_id"], data["extract_id"])}
                     elif (request.operation == Operation.REVIEW_EXTRACT
@@ -218,6 +221,13 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                                                        max_context_pages=data.get("max_context_pages", 2))
                     else:
                         raise ReviewError("REVIEW_INVALID_REQUEST", "Richiesta estratto non valida.")
+                elif request.operation == Operation.REVIEW_TEXTUAL and doc is not None:
+                    if review_application is None:
+                        raise ReviewError("REVIEW_SNAPSHOT_UNKNOWN", "Snapshot non disponibile per questa scheda.")
+                    if textual_review is None:
+                        from .textual_review import TextualReviewWorker
+                        textual_review = TextualReviewWorker(review_store, review_application, textual_geometry_factory)
+                    payload = textual_review.request(request.payload, text_service, current_identity)
                 elif request.operation in (Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM,
                                            Operation.REVIEW_LOOKUP) and doc is not None:
                     if review_application is None:
@@ -251,6 +261,8 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                         dispatcher.rebind_generation(generation)
                         if review_application is not None:
                             review_application.clear()
+                        if textual_review is not None:
+                            textual_review.clear()
                         annotation_inventory = NativeAnnotationInventory(doc)
                         payload.setdefault("timing_ms", {})["post_reopen_rebind_invalidation"] = (
                             perf_counter() - rebind_started) * 1000
