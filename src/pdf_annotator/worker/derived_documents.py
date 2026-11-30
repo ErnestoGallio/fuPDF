@@ -201,12 +201,14 @@ def derive_documents(doc: "pymupdf.Document", source: FileIdentity, revision: in
             issue = exc
         elif isinstance(exc, UnsupportedStructure):
             issue = DeriveError("DERIVE_UNSUPPORTED", str(exc))
-        elif isinstance(exc, (FileExistsError, FileNotFoundError, PermissionError)):
+        elif isinstance(exc, (FileExistsError, FileNotFoundError)):
             issue = DeriveError("DERIVE_CONFLICT", "Origine o destinazione cambiata, non valida o in uso.")
+        elif isinstance(exc, PermissionError):
+            issue = DeriveError("DERIVE_WRITE_FAILED", "Impossibile scrivere nella destinazione. Controlla i permessi o scegli un’altra cartella.")
         elif phase == "preflight" and isinstance(exc, (ValueError, TypeError)):
             issue = DeriveError("DERIVE_INVALID_REQUEST", "Pagine o destinazioni non valide.")
         else:
-            issue = DeriveError("DERIVE_FAILED", "Impossibile generare o validare i PDF derivati.")
+            issue = DeriveError("DERIVE_FAILED", "Impossibile scrivere o validare i PDF. Controlla la destinazione e lo spazio disponibile.")
     finally:
         if not committed:
             for dest in reversed(destinations):

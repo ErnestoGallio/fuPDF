@@ -74,7 +74,7 @@ class AnnotationService:
             return self._reject(command, MutationErrorCode.STALE_GENERATION,
                                 MutationOutcome.STALE)
         if (getattr(session.lifecycle, "value", None) != "ready" or session.worker is None
-                or getattr(session, "saving", False)):
+                or getattr(session, "saving", False) or getattr(session, "deriving", False)):
             return self._reject(command, MutationErrorCode.DOCUMENT_NOT_READY)
         try:
             if isinstance(command, EditExternalAnnotation):

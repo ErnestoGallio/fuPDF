@@ -1020,12 +1020,18 @@ Remove the File action, export dialog and Qt controller. Keep native
 extraction, diagnostic JSON, editorial representations and both review routes.
 Target AT-EXPORT-01/02 with focused offline checks. See `M31_2_REPORT.md`.
 
-### M32 — Divisione ed estrazione delle pagine PDF
+### M32 — Divisione ed estrazione delle pagine PDF (completata)
 
 M32.1 ha completato il motore post-v1 DERIVE-01 nel worker. AT-DERIVE-01–04
 PASS. Prima del consolidamento, la verifica indipendente dei quattro derivati
 ha confermato i 46 interventi nelle tre parti e i 20 nell’estratto, con le
 relative motivazioni. Vedere `M32_1_REPORT.md`.
+
+M32.2 completa DERIVE-02 e M32.2a chiude le correzioni emerse dal collaudo.
+AT-DERIVE-05–11 PASS. L’utente ha confermato su Windows divisione, estrazione
+e scorrimento delle miniature. M32.3 è accorpata alle verifiche integrate
+già registrate. Le verifiche Adobe Acrobat e InDesign sui derivati sono
+NOT RUN. Vedere `M32_2_REPORT.md` e `M32_2A_REPORT.md`.
 
 ### M33 — Rifinitura estetica dell'interfaccia
 

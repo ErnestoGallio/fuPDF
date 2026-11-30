@@ -90,7 +90,7 @@ class ReviewApplicationBridge(QObject):
             future.set_result(MutationDelivery("session_invalid"))
         elif stopping() or self._manager.shutting_down:
             future.set_result(MutationDelivery("cancelled"))
-        elif session.saving or session.document_generation != context.document_generation:
+        elif session.saving or session.deriving or session.document_generation != context.document_generation:
             future.set_result(MutationDelivery("deferred"))
         else:
             submission = self._manager.submit_annotation(command)

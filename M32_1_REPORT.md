@@ -153,3 +153,11 @@ quattro PDF. Il controllo ha confermato tutti i 46 interventi nelle tre parti
 e tutti i 20 interventi nell’estratto, con le motivazioni, la geometria, i
 metadati e i pixel attesi. Corpus, script locali
 di verifica e PDF risultanti sono esclusi da Git.
+
+## Chiusura M32
+
+L’utente ha confermato il collaudo manuale Windows di divisione, estrazione
+e scorrimento delle miniature. M32.3 è accorpata alle verifiche integrate
+già effettuate. Il caso circoscritto del dizionario AcroForm vuoto è
+documentato in [M32.2a](M32_2A_REPORT.md). Le verifiche Adobe Acrobat e
+InDesign sui derivati restano **NOT RUN**.

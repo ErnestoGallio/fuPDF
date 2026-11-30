@@ -87,10 +87,11 @@ def show_dialog(window):
 
 def test_file_menu_has_document_actions_and_review(window, pdf_fixture_copy, tmp_path):
     menu = window.file_menu
-    expected = [window.open_action, window.save_action, window.save_as_action, window.review_action]
+    expected = [window.open_action, window.save_action, window.save_as_action,
+                window.derive_action, window.review_action]
     assert [action for action in menu.actions() if not action.isSeparator()] == expected
     assert all("testo strutturato" not in action.text().casefold() for action in window.findChildren(QAction))
-    assert [action.isEnabled() for action in expected] == [True, False, False, False]
+    assert [action.isEnabled() for action in expected] == [True, False, False, False, False]
 
     opened(window, pdf_fixture_copy(tmp_path / "source.pdf"))
     assert all(action.isEnabled() for action in expected)

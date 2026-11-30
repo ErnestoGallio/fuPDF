@@ -102,6 +102,7 @@ class WorkerClient:
         self._next_id = 0
         self._latest_render = 0
         self._latest_appearance = 0
+        self._latest_thumbnail = 0
         self._review_request_id: int | None = None
         self._derivation_request_id: int | None = None
         self._cancel_derivation = Event()
@@ -146,6 +147,16 @@ class WorkerClient:
         with self._lock:
             self._latest_appearance = -1
 
+    def cancel_thumbnail(self, request_id: int) -> None:
+        with self._lock:
+            if self._latest_thumbnail == request_id:
+                self._latest_thumbnail = -1
+        # Collect a completed reply now. The IPC thread handles an active or
+        # queued reply under the same lock if it hasn't published it yet.
+        delivery = self.poll(request_id)
+        if delivery is not None:
+            delivery.release()
+
     def cancel_derivation(self, request_id: int) -> bool:
         """Request cancellation before the worker's publication barrier."""
         with self._lock:
@@ -180,7 +191,7 @@ class WorkerClient:
             request_id = self._next_id + 1
             request = Request(self.document_id, self.generation, request_id, operation, payload or {})
             request = decode(encode(request))  # snapshot mutable input at submission
-            reserved = operation in (Operation.RENDER, Operation.ANNOTATION_APPEARANCE)
+            reserved = operation in (Operation.RENDER, Operation.ANNOTATION_APPEARANCE, Operation.THUMBNAIL)
             if reserved and not self.budget.reserve():
                 return None
             self._next_id = request_id
@@ -189,6 +200,8 @@ class WorkerClient:
                 self._latest_render = request_id
             elif operation == Operation.ANNOTATION_APPEARANCE:
                 self._latest_appearance = request_id
+            elif operation == Operation.THUMBNAIL:
+                self._latest_thumbnail = request_id
             elif operation in REVIEW_OPERATIONS:
                 self._review_request_id = request_id
             elif operation == Operation.DERIVE_PDF:
@@ -224,7 +237,9 @@ class WorkerClient:
             else:
                 response = self._deferred.pop(request_id, None)
         if response is not None:
-            if response.document_generation != self.generation:
+            if (response.document_generation != self.generation
+                    or (response.operation == Operation.THUMBNAIL
+                        and response.request_id != self._latest_thumbnail)):
                 self.stale_discarded += 1
                 self._release(response.request_id)
                 return None
@@ -242,7 +257,9 @@ class WorkerClient:
                     or (response.operation == Operation.RENDER
                         and response.request_id != self._latest_render)
                     or (response.operation == Operation.ANNOTATION_APPEARANCE
-                        and response.request_id != self._latest_appearance)):
+                        and response.request_id != self._latest_appearance)
+                    or (response.operation == Operation.THUMBNAIL
+                        and response.request_id != self._latest_thumbnail)):
                 self.stale_discarded += 1
                 self._release(response.request_id)
                 continue
@@ -327,7 +344,9 @@ class WorkerClient:
                             or (request.operation == Operation.RENDER
                             and request.request_id != self._latest_render)
                             or (request.operation == Operation.ANNOTATION_APPEARANCE
-                            and request.request_id != self._latest_appearance)):
+                            and request.request_id != self._latest_appearance)
+                            or (request.operation == Operation.THUMBNAIL
+                            and request.request_id != self._latest_thumbnail)):
                     self.stale_discarded += 1
                     self.cancelled_queued += 1
                     self._release(request.request_id)
@@ -347,10 +366,13 @@ class WorkerClient:
                     request = replace(request, payload={**request.payload, "workspace": review_workspace.name})
                 response = self._exchange(parent, process, request)
                 self.completed_counts[request.operation] += 1
-                if self._closing.is_set():
+                with self._lock:
+                    discard = self._closing.is_set() or (request.operation == Operation.THUMBNAIL
+                                                         and request.request_id != self._latest_thumbnail)
+                    if not discard:
+                        self._responses.put_nowait(response)
+                if discard:
                     self._release(request.request_id)
-                else:
-                    self._responses.put_nowait(response)
                 active_request_id = None
                 self.active_request_id = None
                 # Do not retain an extra raster reference while waiting for more work.

@@ -50,8 +50,8 @@ Explicitly out of scope for v1:
 - browser/Electron/web-server architecture.
 
 Do not add any of these unless the specification defines a scoped extension.
-M32.1 authorizes the post-v1 engine for deriving separate PDFs by page
-selection. It adds no in-place page operations or desktop interface.
+M32 authorizes deriving separate PDFs by page selection after v1. M32.1
+adds the engine and M32.2 adds the desktop interface.
 
 ---
 
@@ -592,11 +592,34 @@ external links. Retain pertinent bookmarks and their ancestors. A retained
 ancestor whose destination is excluded becomes a non-navigating heading.
 Preserve page labels and document metadata. Reject unsupported structures
 that prevent proving preservation.
+An empty AcroForm with only default appearance or resources may be retained
+if it has no fields or widget annotations and passes the same graph checks.
 
 Require distinct destinations that cannot overwrite the source. Existing
 destinations require explicit authorization bound to their known identities.
 Validate all candidates before publication. Support cancellation before
 publication and roll back the batch on recoverable publication errors.
+
+### DERIVE-02 — Split and extract from the File menu (post-v1, M32.2)
+
+For a ready PDF, File offers **Dividi ed estrai pagine…**. One resizable
+dialog shows progressively rendered thumbnails with current annotations,
+physical page numbers and distinct logical labels. In split mode, the user
+marks the last page of each group or types comma-separated breakpoints.
+Show the groups and intervals. In extract mode, support click, Ctrl, Shift,
+select all, clear and numeric ranges. Keep the graphical and numeric
+selections synchronized and present output pages in source order.
+
+Use Save As for the extract and a destination folder for a split. Show all
+resulting names before final approval. Reserve canonical destination names
+and identities against open documents and concurrent writes. In case of
+conflict, approve overwrite against the resolved file identity. Show
+indeterminate progress and allow cancellation up to the worker publication
+barrier. On success, offer to open the destination folder.
+
+Show failures above the page selection and keep the user's selection and
+chosen destination available for retry. In the thumbnail grid, a standard
+wheel notch scrolls 60 logical pixels. Use touchpad pixel deltas as delivered.
 
 Requirement IDs are stable and are referenced by `ACCEPTANCE_TESTS.md`.
 

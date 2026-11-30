@@ -1736,3 +1736,46 @@ manual evidence is recorded.
   and its rationale. Keep the material local. **PASS** on the reconstructed
   M31.1 proof. The independent recheck confirmed 46 interventions in the three
   split files and 20 in the extract, including their rationales.
+
+## M32.2 — Desktop split and extraction
+
+- **AT-DERIVE-05 — Access and visual grid.** Open from File on a ready PDF.
+  Resize the dialog and scroll a long document. Verify progressive small
+  rasters, current annotations, physical and logical labels, cache eviction,
+  cancellation on close and legible controls at 100% and 150% scaling.
+- **AT-DERIVE-06 — Selection and naming.** Exercise graphical and numeric
+  split, group breaks across rows, and extraction with single click, Ctrl,
+  Shift, select all, clear and ranges. Reject invalid input and display the
+  exact intervals and output names before committing.
+- **AT-DERIVE-07 — Production path and session binding.** Perform a split
+  and an extract through the UI. Include unsaved annotations, verify source
+  bytes, path and history, reject stale configuration, and keep the PDF
+  engine out of the Qt process.
+- **AT-DERIVE-08 — Transaction feedback.** Exercise source and open-tab
+  protection, destination reservation, overwrite approval, external changes,
+  cancellation and supported diagnostics. Show the result and offer to open
+  its folder.
+
+## M32.2a — Manual testing follow-up
+
+- **AT-DERIVE-09 — Empty form dictionary.** Split and extract the local
+  editorial PDF with an empty /AcroForm. Preserve the dictionary, default
+  appearance, resources and annotations. In a synthetic fixture, confirm
+  that unsupported form entries and orphan widgets still block derivation.
+- **AT-DERIVE-10 — Error visibility and retry.** Verify a visible alert,
+  retained selection and destination, retry, and no success report for
+  unsupported structures, write or validation errors and destination
+  conflicts.
+- **AT-DERIVE-11 — Thumbnail scrolling.** Verify 60 logical pixels per
+  wheel notch at 100% and 150%, native pixel deltas, accumulation of fine
+  wheel deltas and progressive raster loading after scrolling.
+
+## M32 — Integrated acceptance (M32.3 folded in)
+
+- **AT-DERIVE-01–11 — PASS.** The M32.1, M32.2 and M32.2a reports record
+  the existing engine, IPC, desktop and local editorial sample checks.
+- **Manual Windows testing of M32.2 and M32.2a — PASS, user-confirmed.**
+  The user confirmed split, extract and thumbnail scrolling. The two
+  automated DPI configurations are recorded separately in the reports.
+- **Adobe Acrobat and InDesign on M32 derivative PDFs — NOT RUN.**
+  The engine limits recorded in M32.1 and M32.2a still apply.

@@ -20,7 +20,8 @@ def bounded_scale(width: float, height: float, requested: float,
 
 
 def render_page(doc: Any, payload: dict[str, Any], *,
-                raster_limit: int = MAX_SINGLE_RASTER_BYTES) -> tuple[dict[str, Any], bytes]:
+                raster_limit: int = MAX_SINGLE_RASTER_BYTES,
+                include_annotations: bool = False) -> tuple[dict[str, Any], bytes]:
     import pymupdf
 
     index = payload.get("page_index", 0)
@@ -60,7 +61,7 @@ def render_page(doc: Any, payload: dict[str, Any], *,
     else:
         scale = bounded_scale(page.rect.width, page.rect.height, requested, limit)
     pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale),
-                          colorspace=pymupdf.csRGB, alpha=False, annots=False, clip=clip)
+                          colorspace=pymupdf.csRGB, alpha=False, annots=include_annotations, clip=clip)
     size = pix.stride * pix.height
     if size > limit or pix.n != 3 or pix.alpha:
         raise RuntimeError("Renderer violated the pre-allocation estimate")

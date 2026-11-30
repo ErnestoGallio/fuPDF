@@ -22,6 +22,7 @@ MAX_IN_FLIGHT_RASTER_BYTES = 8 * 1024 * 1024
 MAX_IN_FLIGHT_RASTERS = 2
 MAX_PENDING_REQUESTS = 4
 MAX_GEOMETRY_PAGES = 64
+THUMBNAIL_BYTES = 512 * 1024
 # Product transport ceiling; M0 retains its smaller default stress profile.
 VIEWER_SINGLE_RASTER_BYTES = 16 * 1024 * 1024
 
@@ -37,6 +38,7 @@ class Operation(str, Enum):
     PAGE_GEOMETRY = "page_geometry"
     INFO = "info"
     RENDER = "render"
+    THUMBNAIL = "thumbnail"
     ANNOTATION_APPEARANCE = "annotation_appearance"
     ANNOTATION_COMMAND = "annotation_command"
     ANNOTATION_SUMMARIES = "annotation_summaries"

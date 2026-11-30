@@ -17,11 +17,12 @@ class ResolvedFile:
     identity: FileIdentity | None = None
     error: ErrorInfo | None = None
     target: SaveTarget | None = None
+    targets: tuple[SaveTarget, ...] = ()
 
 
 class FileResolver:
     def __init__(self) -> None:
-        self.requests: Queue[tuple[int, str, bool]] = Queue(MAX_PENDING_OPENS)
+        self.requests: Queue[tuple[int, str | tuple[str, ...], bool]] = Queue(MAX_PENDING_OPENS)
         self.results: Queue[ResolvedFile] = Queue(MAX_PENDING_OPENS)
         self.stopped = Event()
         self._closing = Event()
@@ -31,6 +32,9 @@ class FileResolver:
     def submit(self, request_id: int, path: str, *, destination: bool = False) -> None:
         # Manager retains at most MAX_PENDING_OPENS credits including results.
         self.requests.put_nowait((request_id, path, destination))
+
+    def submit_targets(self, request_id: int, paths: tuple[str, ...]) -> None:
+        self.requests.put_nowait((request_id, paths, True))
 
     def close_async(self) -> None:
         self._closing.set()
@@ -43,10 +47,16 @@ class FileResolver:
                 except Empty:
                     continue
                 try:
-                    result = (ResolvedFile(request_id, target=identify_save_target(path)) if destination
-                              else ResolvedFile(request_id, identify_file(path)))
+                    if isinstance(path, tuple):
+                        result = ResolvedFile(request_id, targets=tuple(map(identify_save_target, path)))
+                    elif destination:
+                        result = ResolvedFile(request_id, target=identify_save_target(path))
+                    else:
+                        result = ResolvedFile(request_id, identify_file(path))
                 except ValueError:
-                    result = ResolvedFile(request_id, error=user_error("NOT_PDF"))
+                    error = (ErrorInfo("DERIVE_DESTINATION", "Scegli una destinazione PDF valida e accessibile.")
+                             if isinstance(path, tuple) else user_error("NOT_PDF"))
+                    result = ResolvedFile(request_id, error=error)
                 except Exception as exc:
                     result = ResolvedFile(request_id, error=open_error(exc))
                 if not self._closing.is_set():

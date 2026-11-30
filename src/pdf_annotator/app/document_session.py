@@ -80,6 +80,7 @@ class DocumentSession:
     saved_history_state_id: int = 0
     pending_mutations: int = 0
     saving: bool = False
+    deriving: bool = False
     save_request_id: int | None = None
     last_save_timing_ms: dict[str, float] = field(default_factory=dict)
     annotations: dict[str, AnnotationModel] = field(default_factory=dict)
@@ -121,11 +122,11 @@ class DocumentSession:
 
     @property
     def can_undo(self) -> bool:
-        return not self.saving and self.pending_mutations == 0 and self.history_position > 0
+        return not (self.saving or self.deriving) and self.pending_mutations == 0 and self.history_position > 0
 
     @property
     def can_redo(self) -> bool:
-        return not self.saving and self.pending_mutations == 0 and self.history_position < self.history_length
+        return not (self.saving or self.deriving) and self.pending_mutations == 0 and self.history_position < self.history_length
 
     # Compatibility name used by the completed lifecycle milestones. New
     # mutation code uses the normative document_revision terminology.
@@ -142,4 +143,4 @@ class DocumentSession:
     @property
     def can_close(self) -> bool:
         # Future Save/Discard/Cancel must resolve this guard; M1 never fakes saving.
-        return not self.saving and not self.dirty
+        return not (self.saving or self.deriving) and not self.dirty

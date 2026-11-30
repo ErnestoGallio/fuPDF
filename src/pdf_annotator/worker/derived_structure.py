@@ -20,8 +20,9 @@ _NAVIGATION = {"/Pages", "/Names", "/Dests", "/Outlines", "/PageLabels"}
 _STATIC_CATALOG = {
     "/Type", "/Version", "/Extensions", "/Lang", "/Metadata", "/Info",
     "/ViewerPreferences", "/PageLayout", "/PageMode", "/OutputIntents",
-    "/OCProperties", "/URI", "/MarkInfo", "/PieceInfo",
+    "/OCProperties", "/URI", "/MarkInfo", "/PieceInfo", "/AcroForm",
 }
+_EMPTY_FORM_KEYS = {"/Fields", "/DA", "/DR"}
 _INHERITED = ("/Resources", "/MediaBox", "/CropBox", "/Rotate")
 _OUTLINE_TREE = {"/Parent", "/Prev", "/Next", "/First", "/Last", "/Count"}
 _EXTERNAL_ACTIONS = {"/URI", "/GoToR", "/Launch"}
@@ -59,7 +60,30 @@ def _guard_structures(doc: "pymupdf.Document", catalog: dict, *, subset: bool) -
     if doc.get_sigflags() > 0 or "/Perms" in catalog:
         raise UnsupportedStructure("Il PDF contiene firme digitali o permessi di certificazione.")
     if "/AcroForm" in catalog:
-        raise UnsupportedStructure("Il PDF contiene moduli interattivi.")
+        form = catalog["/AcroForm"]
+        if isinstance(form, Ref):
+            form = _parse(doc.xref_object(form.number))
+        if not isinstance(form, dict):
+            raise UnsupportedStructure("Il dizionario dei moduli PDF (/AcroForm) non è valido.")
+        fields = form.get("/Fields")
+        if isinstance(fields, Ref):
+            fields = _parse(doc.xref_object(fields.number))
+        if fields != []:
+            raise UnsupportedStructure("Il PDF contiene un modulo interattivo (/AcroForm con campi).")
+        extra = form.keys() - _EMPTY_FORM_KEYS
+        if extra:
+            raise UnsupportedStructure(f"Il dizionario /AcroForm contiene voci non supportate ({', '.join(sorted(extra))}).")
+        appearance, resources = (
+            _parse(doc.xref_object(value.number)) if isinstance(value, Ref) else value
+            for value in (form.get("/DA", "()"), form.get("/DR", {}))
+        )
+        if not (isinstance(appearance, str) and appearance.startswith(("(", "<")) and isinstance(resources, dict)):
+            raise UnsupportedStructure("I valori predefiniti /DA o /DR del dizionario /AcroForm non sono validi.")
+        # Subsets check every page for widgets during projection. The full
+        # document path must also reject widget annotations outside /Fields.
+        if not subset and any(doc.xref_get_key(xref, "Subtype")[1] == "/Widget"
+                              for page in doc for xref, _, _ in page.annot_xrefs()):
+            raise UnsupportedStructure("Il PDF contiene widget di modulo (/Widget) fuori da /AcroForm/Fields.")
     if not subset:
         return
     names = catalog.get("/Names", {})
@@ -67,9 +91,16 @@ def _guard_structures(doc: "pymupdf.Document", catalog: dict, *, subset: bool) -
         names = _object(doc, names.number)
     if doc.embfile_count() or "/AF" in catalog or (isinstance(names, dict) and "/EmbeddedFiles" in names):
         raise UnsupportedStructure("Il PDF contiene allegati a livello di documento.")
-    if (not isinstance(names, dict) or names.keys() - {"/Dests"}
-            or catalog.keys() - _NAVIGATION - _STATIC_CATALOG):
-        raise UnsupportedStructure("Il PDF contiene strutture globali che richiedono una selezione dedicata.")
+    if "/StructTreeRoot" in catalog:
+        raise UnsupportedStructure(
+            "Il PDF contiene una struttura di accessibilità. È disponibile solo l’estrazione integrale.")
+    if not isinstance(names, dict):
+        raise UnsupportedStructure("Il dizionario dei nomi del PDF (/Names) non è valido.")
+    extra = (catalog.keys() - _NAVIGATION - _STATIC_CATALOG) | {
+        f"/Names{key}" for key in names.keys() - {"/Dests"}
+    }
+    if extra:
+        raise UnsupportedStructure(f"La selezione parziale non supporta le strutture PDF {', '.join(sorted(extra))}.")
 
 
 def _page_object(doc: "pymupdf.Document", xref: int, cache: dict[int, dict]) -> dict:
@@ -268,7 +299,7 @@ def _select(doc: "pymupdf.Document", pages: tuple[int, ...], catalog: dict,
             annot = _object(doc, xref)
             subtype = annot.get("/Subtype")
             if subtype == "/Widget":
-                raise UnsupportedStructure("Il PDF contiene campi di modulo.")
+                raise UnsupportedStructure("Il PDF contiene widget di modulo (/Widget).")
             if index not in kept:
                 forbidden.add(xref)
             elif subtype == "/Link":

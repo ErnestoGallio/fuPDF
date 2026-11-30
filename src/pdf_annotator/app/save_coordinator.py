@@ -34,8 +34,8 @@ class SaveCoordinator:
     def request(self, document_id: str, path: str | None = None, *, overwrite: bool = False) -> bool:
         manager = self.manager
         session = manager.sessions.get(document_id)
-        if (session is None or session.lifecycle != Lifecycle.READY or session.saving
-                or manager.shutting_down or len(manager._pending) + len(self.pending) >= MAX_PENDING_OPENS):
+        if (session is None or session.lifecycle != Lifecycle.READY or session.saving or session.deriving
+                or manager.shutting_down or manager.file_resolution_count >= MAX_PENDING_OPENS):
             return False
         manager._request_serial += 1
         token = manager._request_serial
@@ -60,9 +60,7 @@ class SaveCoordinator:
         target = result.target
         path_key = os.path.normcase(target.canonical_path)
         existing = target.existing
-        other = self.manager._by_path.get(path_key)
-        if other is None and existing is not None and existing.file_key is not None:
-            other = self.manager._by_file.get(existing.file_key)
+        other = self.manager.destination_owner(path_key, existing.file_key if existing else None)
         if other is not None and other != session.document_id:
             self._finish(session, False, ErrorInfo("SAVE_TARGET_OPEN", "La destinazione è già aperta in un altro documento."))
             return True

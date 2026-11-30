@@ -7,6 +7,9 @@ import pytest
 
 from pdf_annotator.util.paths import identify_file, identify_save_target
 from pdf_annotator.worker import derived_documents as derived
+from pdf_annotator.worker.derived_structure import _object
+from pdf_annotator.worker.save_validation import semantic_digest
+from pdf_annotator.worker.thumbnail import PageLabels
 
 
 @pytest.fixture
@@ -120,6 +123,63 @@ def test_label_ranges_preserve_escaped_unicode_prefix_and_prefix_only_rules(sour
         nums = doc.xref_get_key(doc.pdf_catalog(), "PageLabels/Nums")[1]
         assert nums.lower().count(prefix.lower()) == 2
         assert "/St 7" in nums and "/St 9" in nums and "/P(Appendix)" in nums
+        labels = PageLabels(doc)
+        assert [labels.label(i) for i in range(doc.page_count)] == [
+            "頁 / (A) \\ vii", "頁 / (A) \\ ix", "Appendix"]
+
+
+def test_empty_acroform_preserves_default_resources_in_split_and_extract(source, tmp_path):
+    def form_digest(doc):
+        form = _object(doc, doc.pdf_catalog())["/AcroForm"]
+        return semantic_digest(doc, roots={"form": form})
+
+    with pymupdf.open(source) as doc:
+        page = doc[0]
+        annotation = page.add_freetext_annot((50, 45, 200, 85), "Editorial note")
+        font = page.get_fonts()[0][0]
+        # Exercise an indirect empty field array and a default resource
+        # linked to a native object, as found in editorial PDFs.
+        fields = doc.get_new_xref()
+        doc.update_object(fields, "[]")
+        form = doc.get_new_xref()
+        doc.update_object(form, f"<< /Fields {fields} 0 R /DA (/F1 0 Tf 0 g) /DR << /Font << /F1 {font} 0 R >> >> >>")
+        doc.xref_set_key(doc.pdf_catalog(), "AcroForm", f"{form} 0 R")
+        doc.saveIncr()
+        note_xref = annotation.xref
+        expected = form_digest(doc)
+    original_bytes = source.read_bytes()
+    first, second, extract = [tmp_path / name for name in ("first.pdf", "second.pdf", "extract.pdf")]
+    assert generate(source, options(first, second))["page_counts"] == [2, 2]
+    assert generate(source, options(extract, indices=[0, 2], mode="extract"))["page_counts"] == [2]
+    assert source.read_bytes() == original_bytes
+    for output in (first, second, extract):
+        with pymupdf.open(output) as doc:
+            assert form_digest(doc) == expected
+            assert not doc.is_form_pdf
+            if output != second:
+                page = doc[0]
+                assert page.load_annot(note_xref).info["content"] == "Editorial note"
+
+
+@pytest.mark.parametrize("feature", ["xfa", "orphan_widget"])
+@pytest.mark.parametrize("indices", [[1], [0, 1, 2, 3]])
+def test_empty_fields_do_not_admit_extended_forms_or_orphan_widgets(source, tmp_path, feature, indices):
+    with pymupdf.open(source) as doc:
+        if feature == "orphan_widget":
+            widget = pymupdf.Widget()
+            widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+            widget.field_name = "Field"
+            widget.rect = pymupdf.Rect(30, 40, 150, 70)
+            doc[0].add_widget(widget)
+        entries = "/XFA []" if feature == "xfa" else ""
+        doc.xref_set_key(doc.pdf_catalog(), "AcroForm", f"<< /Fields [] {entries} >>")
+        doc.saveIncr()
+    output = tmp_path / "out.pdf"
+    with pytest.raises(derived.DeriveError) as failed:
+        generate(source, options(output, indices=indices, mode="extract"))
+    assert failed.value.code == "DERIVE_UNSUPPORTED"
+    assert ("/XFA" if feature == "xfa" else "/Widget") in str(failed.value)
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("feature", ["attachment", "form", "signature", "cross-page relation"])

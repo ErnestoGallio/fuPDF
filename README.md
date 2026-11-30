@@ -13,9 +13,9 @@ annotazioni native, mantenendo il testo originale del PDF.
 - Commenti editoriali per eliminare, inserire o sostituire testo. Il PDF conserva
   la richiesta di correzione come commento.
 - Salva, Salva con nome, annulla e ripristina. La revisione con IA è facoltativa.
+- Divisione ed estrazione di pagine in PDF separati, comprese le annotazioni correnti.
 
-Da M31.2 il menu **File** offre **Apri**, **Salva**, **Salva con nome** e
-**Revisione con IA…**. L'estrazione JSON del testo è riservata alla diagnostica interna.
+L'estrazione JSON del testo è riservata alla diagnostica interna.
 
 ## Windows e avvio portabile
 
@@ -32,6 +32,33 @@ La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qu
 
 La v0.19.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
+
+## Dividi ed estrai pagine
+
+Nel codice sorgente da M32, apri un PDF e scegli **File → Dividi ed estrai
+pagine…**. Usa i numeri fisici a partire da 1. Le eventuali etichette
+logiche del PDF compaiono sotto il numero fisico.
+
+- **Dividi PDF**. Seleziona **Dividi dopo questa pagina** sulle miniature o
+  digita i punti di divisione, per esempio `15, 30`. In un PDF di 42 pagine
+  ottieni i gruppi 1–15, 16–30 e 31–42. Scegli una cartella e controlla
+  i nomi proposti, come `Documento_p001-015.pdf`, prima di creare i file.
+- **Estrai pagine**. Seleziona le miniature con clic, Ctrl o Shift oppure
+  digita numeri e intervalli, per esempio `1–5, 8, 12–16`. Puoi anche
+  selezionare tutte le pagine o azzerare la selezione. Le pagine nel nuovo
+  PDF seguono l’ordine del sorgente. Scegli il nome con **Salva con nome**.
+
+I PDF risultanti includono le annotazioni correnti, anche quelle già
+confermate e ancora da salvare. La sostituzione di un file esistente
+richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
+e aprire la cartella di destinazione dal riepilogo.
+
+Moduli con campi o widget e firme digitali bloccano l’operazione. La
+selezione parziale può essere rifiutata per struttura di accessibilità,
+allegati a livello di documento o altre strutture PDF complesse. Un
+dizionario AcroForm vuoto con sole risorse predefinite può essere conservato.
+La pubblicazione è atomica per singolo file. Il collaudo Adobe Acrobat e
+InDesign dei PDF derivati M32 è **NOT RUN**. [Limiti del motore](M32_1_REPORT.md) · [Eccezione AcroForm](M32_2A_REPORT.md)
 
 ## Revisione con IA
 

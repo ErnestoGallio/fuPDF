@@ -31,6 +31,7 @@ from ..viewer.render_scheduler import ResidentBudget
 from ..viewer.metrics import ViewerMetrics
 from .document_session import DocumentSession, Lifecycle
 from .file_resolver import FileResolver, MAX_PENDING_OPENS
+from .derivation_coordinator import DerivationCoordinator
 from .save_coordinator import SaveCoordinator
 from .review_application import ReviewApplicationBridge
 from .windows_author import manual_annotation_author
@@ -72,6 +73,7 @@ class DocumentManager(QObject):
         self._by_file: dict[tuple[int, int], str] = {}
         self._resolver = FileResolver()
         self.saves = SaveCoordinator(self)
+        self.derivations = DerivationCoordinator(self)
         self.document_reopened.connect(self._reset_annotation_reads)
         self._pending: set[int] = set()
         self._request_serial = 0
@@ -85,11 +87,18 @@ class DocumentManager(QObject):
     def pending_open_count(self) -> int:
         return len(self._pending)
 
+    @property
+    def file_resolution_count(self) -> int:
+        return len(self._pending) + len(self.saves.pending) + (self.derivations.resolving_token is not None)
+
+    def destination_owner(self, path_key: str, file_key: tuple[int, int] | None) -> str | None:
+        return self._by_path.get(path_key) or self._by_file.get(file_key)
+
     def open_path(self, path: str) -> int | None:
         """Return an open-request token immediately; resolution is asynchronous."""
         if self.shutting_down:
             return None
-        if len(self._pending) + len(self.saves.pending) >= MAX_PENDING_OPENS:
+        if self.file_resolution_count >= MAX_PENDING_OPENS:
             self._report("", user_error("OPEN_BUSY"))
             return None
         self._request_serial += 1
@@ -150,6 +159,9 @@ class DocumentManager(QObject):
         if session.saving:
             self._report(document_id, ErrorInfo("SAVE_BUSY", "Attendi la fine del salvataggio prima di chiudere."))
             return False
+        if session.deriving:
+            self._report(document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine."))
+            return False
         if discard_changes:
             self.annotation_service.cancel_document(document_id)
             session.document_revision = session.saved_revision
@@ -176,6 +188,9 @@ class DocumentManager(QObject):
         # Preflight all sessions before closing any: a future dirty document can
         # veto application close without already discarding the clean tabs.
         for session in self.sessions.values():
+            if session.deriving:
+                self._report(session.document_id, ErrorInfo("DERIVE_BUSY", "Attendi la conclusione dell’operazione sulle pagine."))
+                return False
             if session.saving:
                 self._report(session.document_id, ErrorInfo("SAVE_BUSY", "Attendi la fine del salvataggio prima di chiudere."))
                 return False
@@ -198,9 +213,10 @@ class DocumentManager(QObject):
     def _resolved(self, identity: FileIdentity) -> None:
         # This reservation runs only on the GUI thread and precedes spawn. It
         # covers OPENING/FAILED/CLOSING sessions as well as READY sessions.
-        existing = self._by_path.get(identity.path_key)
-        if existing is None and identity.file_key is not None:
-            existing = self._by_file.get(identity.file_key)
+        if self.derivations.reserves(identity):
+            self._report("", ErrorInfo("DERIVE_TARGET_IN_USE", "Il file è una destinazione riservata."))
+            return
+        existing = self.destination_owner(identity.path_key, identity.file_key)
         if existing is not None:
             if self.sessions[existing].lifecycle == Lifecycle.CLOSING:
                 self._report(existing, user_error("CLOSING"))
@@ -460,6 +476,7 @@ class DocumentManager(QObject):
         session.error = error
         session.lifecycle = Lifecycle.FAILED
         self.saves.fail(session)
+        self.derivations.fail(session, error)
         session.expected_request_id = None
         self._report(session.document_id, error)
         if opening:
@@ -496,7 +513,7 @@ class DocumentManager(QObject):
                 resolved = self._resolver.results.get_nowait()
             except Empty:
                 break
-            if self.saves.resolved(resolved):
+            if self.saves.resolved(resolved) or self.derivations.resolved(resolved):
                 continue
             if resolved.request_id not in self._pending:
                 continue
@@ -536,6 +553,9 @@ class DocumentManager(QObject):
                     self.annotation_service.poll_document(session.document_id)
                 if getattr(session, "saving", False):
                     self.saves.poll(session)
+                    continue
+                if session.deriving:
+                    self.derivations.poll(session)
                     continue
                 self._poll_inventory(session)
                 self.session_tick.emit(session.document_id)

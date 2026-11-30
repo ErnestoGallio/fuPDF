@@ -16,6 +16,7 @@ from ..domain.styles import (PEN_COLOR_PRESETS, HIGHLIGHT_COLOR_PRESETS, RgbColo
 from ..viewer.pdf_view import PdfView
 from ..viewer.layout_engine import LayoutMode
 from .document_manager import DocumentManager
+from .derivation_dialog import DerivationDialog
 from .document_session import Lifecycle
 from .review_controller import ReviewController
 from .review_dialog import ReviewDialog
@@ -105,6 +106,7 @@ class MainWindow(QMainWindow):
         self._widgets: dict[str, PdfView] = {}
         self.file_dialog: QFileDialog | None = None
         self.save_dialog: QFileDialog | None = None
+        self.derivation_dialog: DerivationDialog | None = None
         self._close_after_save: set[str] = set()
         self._closing_application = False
         self.open_action = QAction("Apri…", self)
@@ -119,6 +121,9 @@ class MainWindow(QMainWindow):
         self.save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
         self.save_as_action.triggered.connect(lambda: self._save_active(True))
         self.file_menu.addActions([self.save_action, self.save_as_action])
+        self.derive_action = QAction("Dividi ed estrai pagine…", self)
+        self.derive_action.triggered.connect(self._open_derivation)
+        self.file_menu.addAction(self.derive_action)
         self.file_menu.addSeparator()
         self.review_action = QAction("Revisione con IA…", self)
         self.review_action.triggered.connect(lambda: self._open_review(self.manager.active_id))
@@ -774,8 +779,9 @@ class MainWindow(QMainWindow):
     def _update_zoom_controls(self) -> None:
         view = self._widgets.get(self.manager.active_id)
         enabled = (view is not None and view.session.lifecycle == Lifecycle.READY
-                   and not view.session.saving)
+                   and not (view.session.saving or view.session.deriving))
         self.save_action.setEnabled(enabled)
+        self.derive_action.setEnabled(self.manager.derivations.available(self.manager.active_id))
         self.review_action.setEnabled(view is not None and view.session.lifecycle == Lifecycle.READY
                                       and not self.manager.shutting_down)
         self.save_as_action.setEnabled(enabled and self.save_dialog is None)
@@ -1103,9 +1109,30 @@ class MainWindow(QMainWindow):
         self.review_indicator.setVisible(document_id is not None)
         self.review_indicator.setText("Revisione IA in corso…" if self.reviews.busy(document_id) else "Revisione IA")
 
+    def _open_derivation(self) -> None:
+        if self.derivation_dialog is not None:
+            self.derivation_dialog.raise_()
+            return
+        document_id = self.manager.active_id
+        view = self._widgets.get(document_id)
+        if view is None or not self.manager.derivations.available(document_id):
+            return
+        if not view.try_confirm_active_editor():
+            return
+        view.set_active(False, confirm_editor_on_deactivate=False)
+        dialog = DerivationDialog(self.manager, document_id, self)
+        self.derivation_dialog = dialog
+        dialog.finished.connect(self._derivation_closed)
+        dialog.finished.connect(dialog.deleteLater)
+        dialog.open()
+
+    def _derivation_closed(self) -> None:
+        self.derivation_dialog = None
+        self._activate_tab(self.manager.active_id)
+
     def _save_active(self, save_as: bool) -> None:
         view = self._widgets.get(self.manager.active_id)
-        if view is None or view.session.saving:
+        if view is None or view.session.saving or view.session.deriving:
             return
         if not save_as:
             self._save_document(view.session.document_id)
@@ -1131,7 +1158,7 @@ class MainWindow(QMainWindow):
 
     def _save_document(self, document_id: str, path: str | None = None) -> bool:
         view = self._widgets.get(document_id)
-        if view is None or view.session.saving:
+        if view is None or view.session.saving or view.session.deriving:
             return False
         # The same existing confirmation path commits an active text editor
         # before the barrier. Cancelling Save As never reaches this method.
@@ -1331,7 +1358,8 @@ class MainWindow(QMainWindow):
         if widget is not None:
             with QSignalBlocker(self.tabs):
                 self.tabs.setCurrentWidget(widget)
-            widget.set_active(True)
+            if self.derivation_dialog is None or self.derivation_dialog.document_id != document_id:
+                widget.set_active(True)
             self.annotation_sidebar.set_session(widget.session)
             if widget.session.lifecycle == Lifecycle.READY:
                 self.page_count_label.setText(f"{widget.session.page_count} pagine")
@@ -1434,6 +1462,10 @@ class MainWindow(QMainWindow):
         event.ignore()
         if self.manager.shutting_down:
             return
+        if self.derivation_dialog is not None:
+            self.derivation_dialog.reject()
+            if self.derivation_dialog is not None:
+                return
         if any(session.saving for session in self.manager.sessions.values()):
             self.statusBar().showMessage("Attendi la fine del salvataggio prima di chiudere.")
             return

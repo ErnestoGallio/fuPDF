@@ -1565,6 +1565,26 @@ paths are reported if external interference prevents restoration. Each file
 is published atomically. The batch can be transiently visible during publish
 or rollback and has no process-crash atomicity across multiple paths.
 
+### 16.6 M32.2 — Desktop page derivation
+
+The File action opens a window-modal dialog bound to one document session.
+The dialog uses physical page indices for selection and naming. The worker
+returns logical labels alongside annotated thumbnail rasters. The list
+lays out page items in batches, and the thumbnail scheduler requests at most
+one current visible page at a time. Requests are scoped by document ID,
+generation, revision and request ID. Raster transit and residency use the
+same global limits as the main viewer. Closing the dialog discards pending
+previews and releases its resident images.
+
+The destination picker captures the source identity, generation and revision.
+The file resolver checks the destination batch off-thread. The derivation
+coordinator reserves all canonical paths and existing file identities in the
+same registry used by Open and Save As. It confirms the reserved names before
+submission and holds them until the worker replies. During the transaction,
+the source session refuses Save, mutation admission and close. Existing review
+proposals wait for admission. The worker retains the authoritative revision
+and publication checks from M32.1.
+
 ## 17. Worker failure handling
 
 The GUI must monitor worker liveness and must also support bounded graceful shutdown.

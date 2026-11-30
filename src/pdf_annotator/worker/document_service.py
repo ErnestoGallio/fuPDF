@@ -134,6 +134,7 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
     review_store = None
     review_application = None
     textual_review = None
+    thumbnail_labels = None
     generation = 1
     current_identity = source.identity
 
@@ -286,10 +287,21 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                         if textual_review is not None:
                             textual_review.clear()
                         annotation_inventory = NativeAnnotationInventory(doc)
+                        thumbnail_labels = None
                         payload.setdefault("timing_ms", {})["post_reopen_rebind_invalidation"] = (
                             perf_counter() - rebind_started) * 1000
                 elif request.operation == Operation.RENDER and doc is not None:
                     payload, pixels = render_page(doc, request.payload, raster_limit=source.raster_limit)
+                elif request.operation == Operation.THUMBNAIL and doc is not None:
+                    from .thumbnail import PageLabels, render_thumbnail
+
+                    revision = request.payload.get("revision")
+                    if type(revision) is not int or revision != dispatcher.document_revision:
+                        error = ErrorInfo("DERIVE_STALE_REVISION", "La revisione del PDF è cambiata.")
+                    else:
+                        if thumbnail_labels is None:
+                            thumbnail_labels = PageLabels(doc)
+                        payload, pixels = render_thumbnail(doc, request.payload, thumbnail_labels)
                 elif request.operation == Operation.ANNOTATION_APPEARANCE and doc is not None:
                     payload, pixels = render_annotation_appearance(
                         doc, request.payload, raster_limit=source.raster_limit)
