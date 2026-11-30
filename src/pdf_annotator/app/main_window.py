@@ -3,7 +3,8 @@
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QSize, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QColor, QIcon, QKeySequence
+from PySide6.QtGui import (QAction, QActionGroup, QCloseEvent, QColor, QDragEnterEvent, QDropEvent,
+                           QIcon, QKeySequence)
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMenuBar, QMessageBox, QPushButton, QSpinBox,
                                QGraphicsDropShadowEffect, QTabWidget, QToolBar, QToolButton,
@@ -29,6 +30,7 @@ from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_
                         border_swatch_icon, configure_swatch_menu,
                         fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon, text_color_icon)
 from .window_chrome import WindowChrome
+from .welcome_panel import WelcomePanel
 
 
 class _FloatingPalette(QFrame):
@@ -76,6 +78,7 @@ class MainWindow(QMainWindow):
         # same controlled private-font gate as the normal executable path.
         ensure_canonical_editor_fonts()
         self.setWindowTitle(APPLICATION_NAME)
+        self.setAcceptDrops(True)
         self.setStyleSheet(application_stylesheet())
         self.resize(760, 460)
         self.manager = DocumentManager(self)
@@ -127,6 +130,7 @@ class MainWindow(QMainWindow):
         self.open_action = QAction("Apri…", self)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         self.open_action.triggered.connect(self.choose_files)
+        self.addAction(self.open_action)
         self.file_menu = self.chrome_menu_bar.addMenu("File")
         self.file_menu.addAction(self.open_action)
         self.save_action = QAction("Salva", self)
@@ -194,7 +198,6 @@ class MainWindow(QMainWindow):
         self.reviews.changed.connect(self._update_review_indicator)
         self.reviews.shutdown_finished.connect(self.close)
         self.statusBar().addPermanentWidget(self.page_count_label)
-        self.statusBar().showMessage("Apri un PDF.")
         self.annotation_sidebar = AnnotationSidebar(self)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.annotation_sidebar)
         # M4's narrow-window layout contract predates M12.  Start the optional
@@ -378,6 +381,8 @@ class MainWindow(QMainWindow):
         self._build_contextual_annotation_ui()
         self._update_zoom_controls()
         self.window_chrome = WindowChrome(self, self.tabs, self.chrome_menu_bar)
+        self.welcome = WelcomePanel(self.tabs, self.chrome_menu_bar.height(), self.open_action)
+        self.welcome.show()
 
     def _build_view_zoom_row(self) -> None:
         """Embed the existing zoom actions in Visualizza without new state."""
@@ -1228,6 +1233,23 @@ class MainWindow(QMainWindow):
         for path in paths:
             self.manager.open_path(path)
 
+    @staticmethod
+    def _dropped_pdf_paths(event: QDropEvent) -> list[str]:
+        return [url.toLocalFile() for url in event.mimeData().urls()
+                if url.isLocalFile() and url.fileName().lower().endswith(".pdf")]
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if event.possibleActions() & Qt.DropAction.CopyAction and self._dropped_pdf_paths(event):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        paths = self._dropped_pdf_paths(event)
+        if paths and event.possibleActions() & Qt.DropAction.CopyAction:
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            self.open_paths(paths)
+
     def _session_changed(self, document_id: str) -> None:
         session = self.manager.sessions[document_id]
         if session.lifecycle == Lifecycle.CLOSING:
@@ -1267,6 +1289,7 @@ class MainWindow(QMainWindow):
                                       self._show_error(key, error))
             with QSignalBlocker(self.tabs):
                 self.tabs.addTab(widget, "")
+            self.welcome.hide()
             self.manager.start_annotation_inventory(document_id)
         name = Path(session.canonical_path).name
         widget.setEnabled(not session.saving)
@@ -1365,6 +1388,8 @@ class MainWindow(QMainWindow):
             widget.scheduler.clear()
             with QSignalBlocker(self.tabs):
                 self.tabs.removeTab(self.tabs.indexOf(widget))
+            if not self.tabs.count():
+                self.welcome.show()
             widget.deleteLater()
 
     def _activate_tab(self, document_id: str | None) -> None:

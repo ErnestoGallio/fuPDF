@@ -17,6 +17,7 @@ a = Analysis(
     pathex=[str(ROOT / "src")],
     binaries=[],
     datas=[(str(assets / "fonts"), "pdf_annotator/assets/fonts"),
+           (str(ROOT / "pyproject.toml"), "pdf_annotator"),
            (str(assets / "branding/fupdf.png"), "pdf_annotator/assets/branding"),
            (str(assets / "branding/fupdf.ico"), "pdf_annotator/assets/branding"),
            (str(assets / "branding/wordmark.png"), "pdf_annotator/assets/branding"),

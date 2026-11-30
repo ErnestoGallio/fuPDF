@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor, QImage
 
+from pdf_annotator.app import branding
 from pdf_annotator.app.branding import ICON_PATH, WORDMARK_PATH, apply_branding
 from pdf_annotator.app.canonical_fonts import _FILES, _FONT_DIR
 from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
@@ -110,6 +111,20 @@ def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monke
     for asset in (prompt, WORDMARK_PATH):
         assert asset.is_file()
         assert (asset, asset.parent.relative_to(ROOT / "src")) in resources
+    assert (ROOT / "pyproject.toml", Path("pdf_annotator")) in resources
+
+
+def test_welcome_version_comes_from_source_and_portable_project(tmp_path, monkeypatch):
+    project = ROOT / "pyproject.toml"
+    assert branding.application_version() == tomllib.loads(
+        project.read_text(encoding="utf-8"))["project"]["version"]
+
+    package = tmp_path / "pdf_annotator"
+    package.mkdir()
+    (package / "pyproject.toml").write_text('[project]\nversion = "9.8.7"\n', encoding="utf-8")
+    monkeypatch.setattr(branding.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(branding, "__file__", str(package / "app" / "branding.py"))
+    assert branding.application_version() == "9.8.7"
 
 
 def test_system_crt_spec_excludes_only_known_dlls(monkeypatch):

@@ -367,6 +367,22 @@ def _line_icon_pixmap(name: str, color: str, size: int, dpr: float, swatch: str 
         chevron.lineTo(12, 16)
         chevron.lineTo(19, 9)
         painter.drawPath(chevron)
+    elif name == "open-folder":
+        folder = QPainterPath(QPointF(3, 17))
+        folder.lineTo(3, 7)
+        folder.quadTo(3, 5, 5, 5)
+        folder.lineTo(9, 5)
+        folder.lineTo(12, 8)
+        folder.lineTo(18, 8)
+        folder.quadTo(20, 8, 20, 10)
+        folder.moveTo(3, 17)
+        folder.lineTo(6, 11)
+        folder.lineTo(22, 11)
+        folder.lineTo(19, 18)
+        folder.quadTo(18.5, 19, 17, 19)
+        folder.lineTo(5, 19)
+        folder.quadTo(3, 19, 3, 17)
+        painter.drawPath(folder)
     elif name == "layout":
         for x, y in ((4, 4), (14, 4), (4, 14), (14, 14)):
             painter.drawRoundedRect(x, y, 6, 6, 1, 1)

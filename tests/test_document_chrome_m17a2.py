@@ -66,12 +66,14 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
         assert window.tabs.count() == 0
         pixmap = window.grab()
         image = pixmap.toImage()
-        # The center stripe misses text and crosses both old pane borders.
-        x = image.width() // 2
-        assert all(image.pixelColor(x, y) == QColor(CHROME.background) for y in range(image.height()))
+        # Sample beside the welcome content, below the caption.
+        x = image.width() // 4
+        top = round(window.welcome.mapTo(window, QPoint()).y() * pixmap.devicePixelRatio())
+        assert all(image.pixelColor(x, y) == QColor(CHROME.background)
+                   for y in range(top, image.height()))
 
     assert_flat_empty_window()
-    assert window.statusBar().currentMessage() == "Apri un PDF."
+    assert window.welcome.isVisible()
 
     # Exercise the visible File menu rather than merely inspecting QAction
     # ownership: it must still reach the existing asynchronous open dialog.
