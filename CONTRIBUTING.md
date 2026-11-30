@@ -76,7 +76,7 @@ I nomi si riferiscono ai campioni verificati nei report M24 e M25.
 | File nella directory | Verifiche |
 | --- | --- |
 | `0000.000_000_SezA_UDA1.pdf` | Ricomposizione delle sillabe, localizzazione e confini di paragrafo. |
-| `Due Ragni in un Boccale.pdf` | Export di 44 pagine, ordine del testo e spaziatura espressiva. |
+| `Due Ragni in un Boccale.pdf` | Estrazione diagnostica di 44 pagine, ordine del testo e spaziatura espressiva. |
 | `prova.pdf` | Confini di paragrafo sul campione di 12 pagine. |
 | `prova_m24d_spacing_fixed.text.json` | Estrazione M24 storica di `prova.pdf` usata per verificare DocumentIR. |
 | `prova_m24_2_spacing_fixed.batches.json` | Batch M24.2 storici di `prova.pdf` usati come riferimento da DocumentIR. |

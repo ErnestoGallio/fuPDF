@@ -96,7 +96,8 @@ Credential Manager stores the API key for the current user.
 
 ### M24.1b linear text extraction
 
-On-demand text export contains exclusively {"pages":[{"page":1,"text":"..."}]}.
+The internal M24 diagnostic JSON contains exclusively {"pages":[{"page":1,"text":"..."}]}.
+M31.2 retires the desktop export action and keeps this diagnostic contract.
 Use native get_text("text", sort=False) with the existing content-only
 base_textpage, replacing line breaks with spaces while preserving internal
 spacing and all other text. Keep empty physical pages as empty strings.

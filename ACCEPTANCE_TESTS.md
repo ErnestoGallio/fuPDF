@@ -1008,7 +1008,8 @@ AT-TEXT-02: reuse existing multimodal localization; ambiguous text is rejected.
 AT-TEXT-03: export exactly pages/page/text with no extra fields or CR; M24.1d permits only confirmed paragraph LF.
 AT-TEXT-04: retain empty pages and their physical numbering; no batch duplicates.
 AT-TEXT-05: bounded IPC/private files, stale identity/revision rejection,
-background atomic export, tab binding, Save As invalidation and close cleanup.
+and background atomic JSON writing. The former export dialog tests for tab
+binding, Save As and close were retired with the dialog in M31.2.
 AT-TEXT-06: targeted shared multimodal/selection regressions. When available,
 check all 44 pages of the owner's proof, including order on page 25 and
 expressive characters/spaces on pages 21–24. Manual Adobe gates remain NOT RUN.
@@ -1700,3 +1701,16 @@ manual evidence is recorded.
   content. Exercise synthetic columns, graphic boxes, split ligatures and
   duplicated answer labels. **PASS**. The slight overlap of rationale icons
   on printed page 257 is a non-blocking visual defect.
+
+## M31.2 — Retire desktop structured text export
+
+- **AT-EXPORT-01 — File menu and review entry.** Start the desktop window
+  with and without an open PDF. Verify that File presents Open, Save, Save As
+  and AI Review with the expected availability and that AI Review opens its
+  dialog. Check that the former export action and shortcut are absent.
+  **PASS**, with source startup and offscreen Qt menu checks.
+- **AT-EXPORT-02 — Internal extraction and offline review.** Keep M24
+  extraction and diagnostic JSON tests. Exercise both review profiles with
+  simulated replies through native application and Save As. Keep PyMuPDF out
+  of the Qt and engine-free pytest processes. **PASS** for the targeted
+  automated cases. Five opt-in corpus cases were skipped.

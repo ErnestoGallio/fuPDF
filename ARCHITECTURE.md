@@ -301,6 +301,8 @@ paragraph reconstruction or geometric ordering is used by M24. Export only
 pages with physical page/text; retain empty pages. Identity/revision checks,
 private-file size/hash verification, bounded IPC and atomic asynchronous
 streaming remain internal. Limits fail the export instead of dropping text.
+Since M31.2 the diagnostic JSON service is called from internal tooling and
+tests. The desktop window has no export action, dialog or controller for it.
 The obsolete paragraph DTOs, extraction IDs and text batch subsystem are
 removed. Future M24.2 can consume PageText through StructuredTextWorker.page;
 no new batching interface is needed. Existing multimodal localization,

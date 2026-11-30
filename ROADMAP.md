@@ -1013,3 +1013,15 @@ references while preserving prior geometry and page content. AT-MM-01/02
 passed. The independent check confirmed all 46 annotations and preservation of
 the previous geometry and original content. Slight overlap of rationale icons
 on printed page 257 is a non-blocking visual defect. See `M31_1_REPORT.md`.
+
+### M31.2 — Retire desktop structured text export
+
+Remove the File action, export dialog and Qt controller. Keep native
+extraction, diagnostic JSON, editorial representations and both review routes.
+Target AT-EXPORT-01/02 with focused offline checks. See `M31_2_REPORT.md`.
+
+### M32 — Divisione ed estrazione delle pagine PDF
+
+### M33 — Rifinitura estetica dell'interfaccia
+
+### M34 — Collaudo, packaging e release v0.20.0

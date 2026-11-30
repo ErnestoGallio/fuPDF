@@ -14,6 +14,9 @@ annotazioni native, mantenendo il testo originale del PDF.
   la richiesta di correzione come commento.
 - Salva, Salva con nome, annulla e ripristina. La revisione con IA è facoltativa.
 
+Da M31.2 il menu **File** offre **Apri**, **Salva**, **Salva con nome** e
+**Revisione con IA…**. L'estrazione JSON del testo è riservata alla diagnostica interna.
+
 ## Windows e avvio portabile
 
 Il sistema di riferimento è **Windows 11 x64**. Il pacchetto portabile è stato
