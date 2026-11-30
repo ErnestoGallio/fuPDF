@@ -79,7 +79,7 @@ def test_active_session_ticked_first_with_bounded_background_fairness(manager):
     for index in range(12):
         document_id = str(index)
         manager.sessions[document_id] = SimpleNamespace(
-            document_id=document_id, lifecycle=Lifecycle.READY,
+            document_id=document_id, lifecycle=Lifecycle.READY, deriving=False,
             worker=SimpleNamespace(failure=None))
     manager.active_id = "11"
     try:
