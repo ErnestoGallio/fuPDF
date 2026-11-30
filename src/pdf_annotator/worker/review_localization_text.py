@@ -1,6 +1,6 @@
 """Native PDF text runs and reversible matching for the M20.2 experiment."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import hypot
 import re
 from typing import Iterator
@@ -96,13 +96,13 @@ def is_mark(char: str) -> bool:
     return unicodedata.category(char).startswith("M")
 
 
-def build_run(raw_lines: list[dict], block_index: int, bounds: PageBounds) -> TextRun:
+def build_run(raw_lines: list[tuple[int, dict]], bounds: PageBounds) -> TextRun:
     text: list[str] = []
     glyphs: list[TextCharacter | None] = []
     lines: list[TextLine] = []
     unsupported = set()
     code_font = False
-    for line_index, raw_line in enumerate(raw_lines):
+    for line_index, (block_index, raw_line) in enumerate(raw_lines):
         if line_index:
             text.append("\n")
             glyphs.append(None)
@@ -112,6 +112,7 @@ def build_run(raw_lines: list[dict], block_index: int, bounds: PageBounds) -> Te
             unsupported.add(line_index)
         for span in raw_line["spans"]:
             code_font |= bool(span["flags"] & pymupdf.TEXT_FONT_MONOSPACED)
+            previous = None
             for record in span["chars"]:
                 char = record["c"]
                 if not char:
@@ -126,11 +127,56 @@ def build_run(raw_lines: list[dict], block_index: int, bounds: PageBounds) -> Te
                     elif len(char) == 1 and is_mark(char) and len(glyphs) > start:
                         # Some fonts encode the combining component with zero advance.
                         glyph = glyphs[-1]
+                    elif previous is not None and glyphs[-1] is not None and split_ligature(previous, record):
+                        # RAWDICT may expand a ligature into a glyph and a zero-width tail.
+                        # Use the same indivisible glyph as live range confirmation.
+                        old = glyphs[-1]
+                        glyph = replace(old, text=old.text + char)
+                        glyphs[old.index:] = [glyph] * (len(glyphs) - old.index)
                 text.append(char if glyph is not None or char.isspace() else SEPARATOR)
                 glyphs.extend([glyph] * len(text[-1]))
+                previous = record
         if len(glyphs) > start:
             lines.append(TextLine(line_index, block_index, start, len(glyphs), direction))
     return TextRun("".join(text), tuple(glyphs), tuple(lines), frozenset(unsupported), code_font)
+
+
+def split_ligature(previous: dict, current: dict) -> bool:
+    if previous["c"] + current["c"] not in LIGATURES.values():
+        return False
+    x, y = current["origin"]
+    x0, y0, x1, y1 = current["bbox"]
+    px, py = previous["origin"]
+    return (x0 == x1 and y1 > y0 and x > px and abs(y - py) < .01
+            and abs(x - previous["bbox"][2]) < .01)
+
+
+def block_continuation(previous: dict, current: dict) -> bool:
+    if (previous["wmode"] or current["wmode"] or previous["dir"] != (1., 0.)
+            or current["dir"] != (1., 0.) or not adjacent_lines(previous, current)):
+        return False
+    left, right = previous["spans"][-1], current["spans"][0]
+    if any(left[key] != right[key] for key in ("font", "flags", "size", "color")):
+        return False
+    size = right["size"]
+    step = right["origin"][1] - left["origin"][1]
+    x0, _, x1, _ = previous["bbox"]
+    u0, _, u1, _ = current["bbox"]
+    # Compare both centered prose and a hanging indent after a label.
+    ink_start = next((char["origin"][0] for char in left["chars"] if not char["c"].isspace()), x0)
+    return (size <= step <= 1.5 * size and
+            min(abs(u0 - x0), abs(u0 - ink_start), abs((u0 + u1 - x0 - x1) / 2)) <= .35 * size)
+
+
+def same_graphic_region(previous: dict, current: dict, graphics: list[pymupdf.Rect]) -> bool:
+    left, right = pymupdf.Rect(previous["bbox"]), pymupdf.Rect(current["bbox"])
+    x = (max(left.x0, right.x0) + min(left.x1, right.x1)) / 2
+    first, second = pymupdf.Point(x, (left.y0 + left.y1) / 2), pymupdf.Point(x, (right.y0 + right.y1) / 2)
+    for graphic in graphics:
+        a, b = first in graphic, second in graphic
+        if a != b or (not a and graphic.x0 <= x <= graphic.x1 and first.y <= graphic.y0 < graphic.y1 <= second.y):
+            return False
+    return True
 
 
 def base_textpage(page: pymupdf.Page, flags: int) -> pymupdf.TextPage:
@@ -148,6 +194,20 @@ def base_textpage(page: pymupdf.Page, flags: int) -> pymupdf.TextPage:
     return pymupdf.TextPage(text)
 
 
+def base_graphics(page: pymupdf.Page) -> list[pymupdf.Rect]:
+    # The pinned get_bboxlog() includes annotations and changes /Rotate.
+    # Run its device over page contents only, just as for base_textpage().
+    mupdf = pymupdf.mupdf
+    log = []
+    device = pymupdf.JM_new_bbox_device(log, False)
+    try:
+        mupdf.fz_run_page_contents(page.this, device, mupdf.FzMatrix(*page.derotation_matrix), mupdf.FzCookie())
+    finally:
+        mupdf.fz_close_device(device)
+    return [pymupdf.Rect(box) for kind, box in log
+            if kind in {"fill-path", "stroke-path", "fill-image", "fill-shade"}]
+
+
 def extract_runs(page: pymupdf.Page, bounds: PageBounds, *,
                  base_only: bool = False) -> tuple[TextRun, ...]:
     if base_only:
@@ -159,7 +219,8 @@ def extract_runs(page: pymupdf.Page, bounds: PageBounds, *,
         raw = text.extractRAWDICT(sort=False)
     else:
         raw = page.get_text("rawdict", flags=EXTRACTION_FLAGS, sort=False)
-    runs = []
+    groups: list[list[tuple[int, dict]]] = []
+    graphics = None
     for block_index, block in enumerate(raw["blocks"]):
         if block["type"] != 0:
             continue
@@ -168,8 +229,17 @@ def extract_runs(page: pymupdf.Page, bounds: PageBounds, *,
             spans = [span for span in line["spans"] if span["chars"]]
             if spans and hypot(*line["dir"]) > .5:
                 lines.append({**line, "spans": spans})
-        runs.extend(build_run(group, block_index, bounds) for group in line_groups(lines))
-    return tuple(runs)
+        for group in line_groups(lines):
+            if groups and groups[-1][-1][0] == block_index - 1:
+                previous, current = groups[-1][-1][1], group[0]
+                if block_continuation(previous, current):
+                    if graphics is None:
+                        graphics = base_graphics(page)
+                    if same_graphic_region(previous, current, graphics):
+                        groups[-1].extend((block_index, line) for line in group)
+                        continue
+            groups.append([(block_index, line) for line in group])
+    return tuple(build_run(group, bounds) for group in groups)
 
 
 def normalized(text: str, *, dehyphenate: bool = False) -> TextView:
@@ -247,11 +317,11 @@ class PageMatcher:
 
     def context_agrees(self, match: Match, before: str | None, after: str | None,
                        side: str | None = None) -> bool:
-        run = self.runs[match.run_index].text
+        run = self.runs[match.run_index]
         start = match.end if side == "after" else match.start
         end = match.start if side == "before" else match.end
-        left = normalized(run[:start].rsplit(SEPARATOR, 1)[-1]).text.rstrip()
-        right = normalized(run[end:].split(SEPARATOR, 1)[0]).text.lstrip()
+        left = normalized(run.text[:start].rsplit(SEPARATOR, 1)[-1]).text.rstrip()
+        right = normalized(run.text[end:].split(SEPARATOR, 1)[0]).text.lstrip()
         prefix = normalized(before or "").text.strip()
         suffix = normalized(after or "").text.strip()
         if prefix:
@@ -260,11 +330,31 @@ class PageMatcher:
                                               and word_character(prefix[0])):
                 return False
         if suffix:
+            if not right.startswith(suffix):
+                right = self.context_after_repeated_label(match.run_index, end, right)
             cut = len(suffix)
             if not right.startswith(suffix) or (cut < len(right) and word_character(right[cut])
                                                  and word_character(suffix[-1])):
                 return False
         return True
+
+    def context_after_repeated_label(self, index: int, end: int, default: str) -> str:
+        if index + 1 >= len(self.runs):
+            return default
+        run, following = self.runs[index:index + 2]
+        label_line, next_line = run.lines[-1], following.lines[0]
+        start = label_line.start
+        label = run.text[start:]
+        if (end >= start or label_line.block_index != next_line.block_index
+                or not label.endswith("\t") or not following.text.startswith(label)):
+            return default
+        # A label-only line may repeat the opening glyphs of the following
+        # line at the same coordinates. Read its full text only as context.
+        for glyph, other in zip(run.glyphs[start:], following.glyphs[:len(label)], strict=True):
+            if glyph is None or other is None or glyph.quad != other.quad:
+                return default
+        context = run.text[end:start] + following.text[:next_line.end]
+        return normalized(context.split(SEPARATOR, 1)[0]).text.lstrip()
 
     def geometry(self, match: Match, page_text_id: str, *, collapsed_whitespace: bool
                  ) -> tuple[tuple[TextCharacter, ...], tuple[PdfQuad, ...]]:

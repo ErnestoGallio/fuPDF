@@ -109,6 +109,53 @@ def test_offline_pipeline_worker_undo_redo_then_user_save(tmp_path, manager, sch
     assert "pymupdf" not in sys.modules and "fitz" not in sys.modules
 
 
+def test_multimodal_reflow_ligature_and_graphic_boundaries(tmp_path, manager, scheduler):
+    path = tmp_path / "source.pdf"
+    run_fixture("make-multimodal", path)
+    before = path.read_bytes()
+    session = _opened(manager, path)
+    items = [
+        proposal("opening runs longer ending here."),
+        proposal("offine", page=1),
+        proposal("offine", page=1),
+        proposal("offine", page=1, operation="comment"),
+        proposal("wide graphic region", page=2),
+        proposal("label different column", page=2),
+    ]
+    items[1].update(context_before="A", context_after="only", replacement_text="offline A")
+    items[2].update(context_before="B then", context_after="after", replacement_text="offline B")
+    job = manager.review_application.start(
+        scheduler, session.document_id, MockTransport(lambda *_: success(items)), project="test", last=2)
+    assert _run(job)["application"]["applied"] == 4
+    rows = _outcomes(job)
+    assert [row.get("live_status") for row in rows] == [
+        "text_normalized", "text_exact", "text_exact", "page_fallback", None, None]
+    assert rows[3]["localization"]["candidate_count"] == 2
+    assert rows[3]["localization"]["reason"] == "multiple_text_matches"
+    assert all(row["reason"] == "target_not_found_in_native_text" for row in rows[4:])
+    assert len(rows[0]["localization"]["quads"]) == 2
+    first, second = (row["localization"] for row in rows[1:3])
+    assert first["context_match_count"] == second["context_match_count"] == 1
+    assert first["quads"][0][0][1] < second["quads"][0][0][1]
+
+    saved = tmp_path / "saved.pdf"
+    save(manager, session, saved)
+    native = _native_state(saved)
+    assert path.read_bytes() == before and native["content"] == _native_state(path)["content"]
+    for row, item in zip(rows[:3], items[:3], strict=True):
+        annotations = native["annotations"][row["page_index"]]
+        name = row["annotation_id"]
+        assert annotations[name]["Contents"] == item["replacement_text"]
+        assert annotations[name + ":reason"]["Contents"] == item["reason"]
+        assert len(annotations[name + ":strike"]["QuadPoints"].strip("[]").split()) == (
+            8 * len(row["localization"]["quads"]))
+    assert "pymupdf" not in sys.modules and "fitz" not in sys.modules
+
+
+def test_multimodal_repeated_label_only_extends_context_at_same_native_position(tmp_path):
+    run_fixture("verify-repeated-label", tmp_path)
+
+
 @pytest.mark.parametrize("mode", ["partial", "suspended", "cancelled"])
 def test_barrier_outcomes_and_selective_recovery(tmp_path, manager, scheduler, mode):
     session = _opened(manager, _make_pdf(tmp_path / "source.pdf"))

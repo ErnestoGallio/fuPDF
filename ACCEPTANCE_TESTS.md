@@ -1686,3 +1686,17 @@ Highlight, exact quads, opacity, author, content and other comments. Save from
 Acrobat and reopen in fuPDF. This is a separate manual gate: synthetic fixtures
 and PyMuPDF reopening do not establish Acrobat interoperability. NOT RUN until
 manual evidence is recorded.
+
+## M31.1 — Multimodal localization
+
+- **AT-MM-01 — Archived replay.** Reproduce the 40 applications and six
+  discards with the original matcher, then apply all 46 unchanged proposals
+  offline. Recover the six replacements and the text anchor for one comment.
+  Verify distinct targets for the two repeated typos, unchanged geometry for
+  the 34 prior text matches and correct fallback for the other five comments.
+  **PASS**, including independent verification of the final PDF.
+- **AT-MM-02 — Native persistence and bounded joins.** Reopen after Save As
+  and verify native geometry, replacement text, reasons and original page
+  content. Exercise synthetic columns, graphic boxes, split ligatures and
+  duplicated answer labels. **PASS**. The slight overlap of rationale icons
+  on printed page 257 is a non-blocking visual defect.

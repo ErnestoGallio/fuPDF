@@ -1005,3 +1005,11 @@ tested in M30.1. The source ZIP matches the tagged commit. The local
 stable installation was updated and the previous version was retained as
 a recoverable backup. See `M30_2_REPORT.md` for the published assets,
 verification results and deferred checks.
+
+### M31.1 — Multimodal localization
+
+Replay the archived schoolbook review offline and verify the seven missed text
+references while preserving prior geometry and page content. AT-MM-01/02
+passed. The independent check confirmed all 46 annotations and preservation of
+the previous geometry and original content. Slight overlap of rationale icons
+on printed page 257 is a non-blocking visual defect. See `M31_1_REPORT.md`.

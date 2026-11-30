@@ -96,6 +96,67 @@ def make_application_pdf(path: Path, *, changed: bool = False) -> None:
         pdf.save(path)
 
 
+def make_multimodal_pdf(path: Path) -> None:
+    import pymupdf
+
+    def centered_lines(page, first, second, *, separate_boxes=False):
+        if separate_boxes:
+            page.draw_rect(pymupdf.Rect(50, 86, 250, 102), fill=(.9, .9, .9))
+            page.draw_rect(pymupdf.Rect(50, 103, 250, 119), fill=(.8, .8, .8))
+        for text, baseline in ((first + " ", 100), (second, 113)):
+            width = pymupdf.get_text_length(text.rstrip(), fontsize=10)
+            page.insert_text((150 - width / 2, baseline), text, fontsize=10)
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=320, height=380)
+        centered_lines(page, "The centered opening runs longer", "ending here.")
+        page.add_rect_annot(pymupdf.Rect(50, 86, 250, 102))
+        page.set_cropbox(pymupdf.Rect(15, 20, 305, 360))
+        page.set_rotation(90)
+        page = pdf.new_page(width=320, height=380)
+        page.insert_text((40, 100), "A ofXne only", fontsize=10)
+        page.insert_text((40, 116), "B then ofXne after", fontsize=10)
+        font = page.get_fonts()[0][0]
+        cmap = pdf.get_new_xref()
+        pdf.update_object(cmap, "<<>>")
+        # One character code with a two-character Unicode mapping in the PDF.
+        pdf.update_stream(cmap, b"begincmap 1 begincodespacerange <00> <ff> endcodespacerange "
+                          b"1 beginbfchar <58> <00660069> endbfchar endcmap")
+        pdf.xref_set_key(font, "ToUnicode", f"{cmap} 0 R")
+        page = pdf.new_page(width=320, height=380)
+        centered_lines(page, "Graphic region one is very wide", "graphic region two", separate_boxes=True)
+        page.insert_text((40, 170), "A short label", fontsize=10)
+        page.insert_text((185, 183), "different column.", fontsize=10)
+        pdf.save(path)
+
+
+def verify_repeated_label_context() -> None:
+    from pdf_annotator.domain.geometry import PageBounds
+    from pdf_annotator.domain.identifiers import new_command_id
+    from pdf_annotator.worker.review_localization import localize_item
+    from pdf_annotator.worker.review_localization_text import PageMatcher, build_run
+
+    def line(text, y):
+        chars = [{"c": char, "origin": (40 + 5 * i, y),
+                  "bbox": (40 + 5 * i, y - 8, 45 + 5 * i, y + 2)}
+                 for i, char in enumerate(text)]
+        return {"dir": (1.0, 0.0), "wmode": 0,
+                "spans": [{"chars": chars, "flags": 0, "size": 10, "ascender": .8, "descender": -.2,
+                           "bbox": (40, y - 8, 40 + 5 * len(text), y + 2)}]}
+
+    bounds = PageBounds(300, 300)
+    first = build_run([(0, line("A\t offine", 100)), (0, line("B\t", 113))], bounds)
+    item = proposal("offine")
+    item.update(context_before="A", context_after="B then offine after")
+    for block, baseline, expected in ((0, 113, "text_exact"), (0, 114, "ambiguous"), (1, 113, "ambiguous")):
+        second = build_run([(block, line("B\t then offine after", baseline))], bounds)
+        matcher = PageMatcher((first, second), bounds)
+        result = localize_item(0, item, matcher, new_command_id())
+        assert result.status == expected and result.candidate_count == 2
+        if expected == "text_exact":
+            assert result.context_match_count == 1 and result.quads[0][0][1] < 100
+
+
 def application_pdf_state(path: Path) -> dict:
     import pymupdf
 
@@ -169,6 +230,10 @@ if __name__ == "__main__":
         verify_m20_input(path, int(sys.argv[3]), int(sys.argv[4]))
     elif sys.argv[1] == "make-application":
         make_application_pdf(path)
+    elif sys.argv[1] == "make-multimodal":
+        make_multimodal_pdf(path)
+    elif sys.argv[1] == "verify-repeated-label":
+        verify_repeated_label_context()
     elif sys.argv[1] == "inspect-application":
         print(json.dumps(application_pdf_state(path), ensure_ascii=True))
     elif sys.argv[1] == "verify-application-evidence":
