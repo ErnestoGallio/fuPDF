@@ -27,7 +27,7 @@ from .branding import APPLICATION_NAME, ICON_PATH, WORDMARK_PATH
 from .typography import interface_font, status_font
 from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_stylesheet,
                         border_swatch_icon, configure_swatch_menu,
-                        fill_swatch_icon, icon, letter_icon, stroke_swatch_icon)
+                        fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon, text_color_icon)
 from .window_chrome import WindowChrome
 
 
@@ -328,7 +328,7 @@ class MainWindow(QMainWindow):
                                                      for name, color in PEN_COLOR_PRESETS), role="text")
         self.text_color_button.setMenu(text_color_menu)
         self.text_color_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self.text_color_button.setIcon(letter_icon("A", dict(PEN_COLOR_PRESETS)["black"], bold=True))
+        self.text_color_button.setIcon(text_color_icon(dict(PEN_COLOR_PRESETS)["black"]))
         self.text_color_button.setIconSize(QSize(20, 20))
         self.text_color_button.setText("Testo")
         self.text_font_button = QToolButton(self)
@@ -508,17 +508,14 @@ class MainWindow(QMainWindow):
         self.context_text_fill_button.setProperty("color_role", "fill")
         self.context_text_border_button.setProperty("color_role", "border")
         self.context_text_color_button.setProperty("color_role", "text")
-        self.context_text_color_button.setProperty("color_renderer", "letter")
+        self.context_text_color_button.setProperty("color_renderer", "text-color")
+        self.text_bold_action.setIcon(icon("bold"))
+        self.text_italic_action.setIcon(icon("italic"))
         for button in (self.context_bold_button, self.context_italic_button):
             button.setObjectName("formatToggle")
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            button.setIconSize(QSize(20, 20))
             button.setFixedSize(38, 38)
-        bold_font = self.context_bold_button.font()
-        bold_font.setBold(True)
-        self.context_bold_button.setFont(bold_font)
-        italic_font = self.context_italic_button.font()
-        italic_font.setItalic(True)
-        self.context_italic_button.setFont(italic_font)
         for widget in (self.context_pen_color_button, *self._context_text_controls):
             property_layout.addWidget(widget)
             widget.installEventFilter(self)
@@ -532,7 +529,8 @@ class MainWindow(QMainWindow):
         pdf_layout.setContentsMargins(6, 4, 6, 4)
         pdf_layout.setSpacing(4)
         self.context_highlight_button = self._compact_action_button(
-            self.highlight_action, self.pdf_text_bar, "highlight", "Evidenzia", "contextIconButton", 32)
+            self.highlight_action, self.pdf_text_bar, "highlight", "Evidenzia", "contextIconButton", 32,
+            button_type=CenteredMenuButton)
         pdf_layout.addWidget(self.context_highlight_button)
         self.highlight_color_menu = QMenu(self.context_highlight_button)
         self.highlight_color_menu.setStyleSheet("QMenu { padding: 2px; min-width: 0px; }")
@@ -563,7 +561,8 @@ class MainWindow(QMainWindow):
         self.context_delete_button = QToolButton(self.pdf_text_bar)
         self.context_delete_button.setObjectName("contextIconButton")
         self.context_delete_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self.context_delete_button.setIcon(icon("delete"))
+        self.context_delete_button.setIcon(icon("delete", size=24))
+        self.context_delete_button.setIconSize(QSize(24, 24))
         self.context_delete_button.setToolTip("Elimina testo")
         self.context_delete_button.setText("Elimina testo")
         self.context_delete_button.setFixedSize(32, 32)
@@ -571,7 +570,8 @@ class MainWindow(QMainWindow):
         self.context_replace_button = QToolButton(self.pdf_text_bar)
         self.context_replace_button.setObjectName("contextIconButton")
         self.context_replace_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self.context_replace_button.setIcon(icon("replace"))
+        self.context_replace_button.setIcon(icon("replace", size=24))
+        self.context_replace_button.setIconSize(QSize(24, 24))
         self.context_replace_button.setToolTip("Sostituisci testo")
         self.context_replace_button.setText("Sostituisci testo")
         self.context_replace_button.setFixedSize(32, 32)
@@ -598,8 +598,9 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _compact_action_button(action: QAction, parent: QWidget, icon_name: str,
-                               tooltip: str, object_name: str, size: int) -> QToolButton:
-        button = QToolButton(parent)
+                               tooltip: str, object_name: str, size: int,
+                               *, button_type: type[QToolButton] = QToolButton) -> QToolButton:
+        button = button_type(parent)
         button.setObjectName(object_name)
         icon_size = 24 if object_name == "paletteToolButton" else 20
         def refresh_icon(_checked: bool = False) -> None:
@@ -907,8 +908,7 @@ class MainWindow(QMainWindow):
                 self.highlight_color_actions[name].setChecked(checked)
                 self.highlight_color_actions[name].setEnabled(view.session.pending_mutations == 0)
                 matched |= checked
-            if color is not None:
-                self.context_highlight_button.setIcon(fill_swatch_icon(color))
+            self.context_highlight_button.setIcon(highlight_icon(color))
             self.context_highlight_button.setToolTip(
                 "Evidenzia — colore personalizzato" if editing_highlight and not matched else "Evidenzia — scegli colore dalla freccia")
             if editing_highlight:
@@ -992,9 +992,9 @@ class MainWindow(QMainWindow):
         self.context_text_fill_button.setToolTip("Riempimento")
         self.context_text_border_button.setIcon(border_swatch_icon(border))
         self.context_text_border_button.setToolTip("Bordo")
-        self.context_text_color_button.setIcon(letter_icon("A", text, bold=True))
+        self.context_text_color_button.setIcon(text_color_icon(text))
         self.context_text_color_button.setToolTip("Colore testo")
-        self.text_color_button.setIcon(letter_icon("A", text, bold=True))
+        self.text_color_button.setIcon(text_color_icon(text))
         self.context_bold_button.setText("B")
         self.context_bold_button.setToolTip("Grassetto")
         self.context_italic_button.setText("I")

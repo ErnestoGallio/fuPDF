@@ -5,11 +5,12 @@ import subprocess
 import sys
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QSignalSpy, QTest
 
 from pdf_annotator.app.document_manager import DocumentManager
 from pdf_annotator.app.main_window import MainWindow
+from pdf_annotator.app.ui_chrome import highlight_icon
 from pdf_annotator.domain.annotation_commands import CommandContext, CreateHighlight, Undo, Redo, DeleteAnnotation
 from pdf_annotator.domain.annotation_inventory import external_command_annotation_id
 from pdf_annotator.domain.external_edits import EditExternalAnnotation, ExternalEditKind
@@ -173,6 +174,11 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         assert [swatch.accessibleName() for swatch in swatches] == [name for name, _ in HIGHLIGHT_COLOR_PRESETS]
         assert all(swatch.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly for swatch in swatches)
         assert all(swatch.toolTip() == swatch.accessibleName() for swatch in swatches)
+        shown = QSignalSpy(menu.aboutToShow)
+        QTimer.singleShot(50, menu.hide)
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.content_rects()[1].center())
+        assert shown.count() == 1
+        assert session.document_revision == 0
         menu.popup(button.mapToGlobal(button.rect().bottomLeft()))
         wait_until(menu.isVisible)
         assert menu.width() <= 50
@@ -184,6 +190,8 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         assert window.highlight_color_actions["Giallo"].isChecked()
         window.highlight_color_actions["Verde"].trigger()
         assert view.text_layer.confirmed is not None
+        assert button.icon().pixmap(20, 20).toImage() == highlight_icon(
+            dict(HIGHLIGHT_COLOR_PRESETS)["Verde"]).pixmap(20, 20).toImage()
         window.highlight_action.trigger()
         wait_until(lambda: len(session.annotations) == 1)
         model = next(iter(session.annotations.values()))
@@ -211,12 +219,18 @@ def test_context_palette_presets_selection_custom_and_tabs(app, tmp_path, pdf_fi
         quad = summary.geometry.quads[0]
         x = sum(p.x for p in quad.points) / 4
         y = sum(p.y for p in quad.points) / 4
-        px, py = map(round, mapper.canonical_to_viewport((x, y)))
-        original_pixel = external_view.viewport().grab().toImage().pixelColor(px, py)
+        viewport_x, viewport_y = mapper.canonical_to_viewport((x, y))
+
+        def highlight_pixel():
+            pixmap = external_view.viewport().grab()
+            dpr = pixmap.devicePixelRatio()
+            return pixmap.toImage().pixelColor(round(viewport_x * dpr), round(viewport_y * dpr))
+
+        original_pixel = highlight_pixel()
         window.highlight_color_actions["Azzurro"].trigger()
         wait_until(lambda: external.document_revision == 1)
         assert "personalizzato" not in window.context_highlight_button.toolTip()
-        changed_pixel = external_view.viewport().grab().toImage().pixelColor(px, py)
+        changed_pixel = highlight_pixel()
         assert changed_pixel != original_pixel
         assert changed_pixel.blue() > original_pixel.blue()
         assert session.ui.highlight_color == "Rosa"

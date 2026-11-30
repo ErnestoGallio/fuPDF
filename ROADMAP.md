@@ -1040,4 +1040,7 @@ avuto esito positivo secondo conferma dell’utente. Il consolidamento include
 allineamento del marchio, superficie uniforme e conferme Qt in italiano.
 Vedere AT-M33.1-01–02 e `M33_1_REPORT.md`.
 
+M33.2 completata. L’utente ha confermato il superamento del collaudo manuale
+delle undici icone. Vedere AT-M33.2-01 e `M33_2_REPORT.md`.
+
 ### M34 — Collaudo, packaging e release v0.20.0

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QPainter, QPainterPath, QPen,
+from PySide6.QtGui import (QAction, QColor, QIcon, QPainter, QPainterPath, QPen,
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QGridLayout, QMenu, QStyle, QStyleOptionToolButton,
                                QStylePainter, QTabBar, QToolButton, QWidget, QWidgetAction)
@@ -82,10 +82,17 @@ class DocumentTabBar(QTabBar):
 
 
 class CenteredMenuButton(QToolButton):
-    """Keep the existing InstantPopup behavior with an explicit right chevron."""
+    """Paint the same chevron over popup and split color controls."""
 
     def content_rects(self) -> tuple[QRect, QRect]:
-        chevron = QRect(self.width() - 11, (self.height() - 10) // 2, 10, 10)
+        arrow_center = self.width() - 7
+        if self.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup:
+            option = QStyleOptionToolButton()
+            self.initStyleOption(option)
+            arrow = self.style().subControlRect(QStyle.ComplexControl.CC_ToolButton, option,
+                                                QStyle.SubControl.SC_ToolButtonMenu, self)
+            arrow_center = arrow.center().x()
+        chevron = QRect(arrow_center - 4, (self.height() - 10) // 2, 10, 10)
         content = QRect(2, 0, chevron.left() - 3, self.height())
         return content, chevron
 
@@ -93,7 +100,8 @@ class CenteredMenuButton(QToolButton):
         painter = QStylePainter(self)
         option = QStyleOptionToolButton()
         self.initStyleOption(option)
-        option.features &= ~QStyleOptionToolButton.ToolButtonFeature.HasMenu
+        option.features &= ~(QStyleOptionToolButton.ToolButtonFeature.HasMenu
+                             | QStyleOptionToolButton.ToolButtonFeature.Menu)
         option.icon, option.text = QIcon(), ""
         painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, option)
         content, chevron = self.content_rects()
@@ -105,7 +113,8 @@ class CenteredMenuButton(QToolButton):
         else:
             painter.setPen(QColor(COLORS.primary if self.isEnabled() else COLORS.disabled))
             painter.drawText(content, Qt.AlignmentFlag.AlignCenter, self.text())
-        icon("chevron-down").paint(painter, chevron)
+        icon("color-chevron", size=10).paint(
+            painter, chevron, mode=QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled)
 
 
 def application_stylesheet() -> str:
@@ -238,17 +247,18 @@ def rgb_hex(color: RgbColor | None) -> str:
                                round(color.blue * 255))
 
 
-def icon(name: str, *, color: str | None = None, size: int = 20) -> QIcon:
+def icon(name: str, *, color: str | None = None, size: int = 20, swatch: str | None = None) -> QIcon:
     """Rasterize the same line drawing at common Windows display densities."""
     result = QIcon()
     for dpr in (1.0, 1.25, 1.5, 2.0, 3.0):
         for mode, foreground in ((QIcon.Mode.Normal, color or COLORS.primary),
                                  (QIcon.Mode.Disabled, COLORS.disabled)):
-            result.addPixmap(_line_icon_pixmap(name, foreground, size, dpr), mode)
+            mark = COLORS.disabled if swatch is not None and mode == QIcon.Mode.Disabled else swatch
+            result.addPixmap(_line_icon_pixmap(name, foreground, size, dpr, mark), mode)
     return result
 
 
-def _line_icon_pixmap(name: str, color: str, size: int, dpr: float) -> QPixmap:
+def _line_icon_pixmap(name: str, color: str, size: int, dpr: float, swatch: str | None) -> QPixmap:
     pixmap = QPixmap(round(size * dpr), round(size * dpr))
     pixmap.setDevicePixelRatio(dpr)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -277,49 +287,86 @@ def _line_icon_pixmap(name: str, color: str, size: int, dpr: float) -> QPixmap:
         painter.drawLine(7, 7, 17, 17)
         painter.drawLine(7, 17, 17, 7)
     elif name == "pen":
-        # An open, fluid stroke: no enclosed loop that can read as an eye.
-        stroke = QPainterPath()
-        stroke.moveTo(4, 18)
-        stroke.cubicTo(7, 15, 11, 9, 15, 5)
-        stroke.moveTo(9, 12)
-        stroke.cubicTo(12, 9, 15, 10, 14, 14)
-        stroke.cubicTo(13, 19, 18, 17, 21, 13)
-        painter.drawPath(stroke)
+        pen = QPainterPath(QPointF(4, 16))
+        pen.lineTo(5.3, 11.6)
+        pen.lineTo(14.4, 2.5)
+        pen.quadTo(15.4, 1.5, 16.4, 2.5)
+        pen.lineTo(18.1, 4.2)
+        pen.quadTo(19.1, 5.2, 18.1, 6.2)
+        pen.lineTo(9, 15.3)
+        pen.closeSubpath()
+        pen.moveTo(12.9, 4)
+        pen.lineTo(16.6, 7.7)
+        pen.moveTo(3, 20)
+        pen.cubicTo(7.5, 23, 12, 16.2, 16, 17.7)
+        pen.quadTo(18, 19, 21, 17.5)
+        painter.drawPath(pen)
     elif name == "textbox":
-        painter.drawRoundedRect(4, 4, 16, 16, 3, 3)
-        painter.drawLine(8, 8, 16, 8)
-        painter.drawLine(12, 8, 12, 16)
-        painter.drawLine(10, 16, 14, 16)
+        painter.drawRoundedRect(3, 4, 18, 16, 3, 3)
+        painter.drawLine(8, 9, 16, 9)
+        painter.drawLine(12, 9, 12, 16)
     elif name == "callout":
-        outline = QPainterPath()
-        outline.moveTo(14, 16)
-        outline.lineTo(6, 16)
-        outline.quadTo(3, 16, 3, 13)
-        outline.lineTo(3, 7)
-        outline.quadTo(3, 4, 6, 4)
-        outline.lineTo(16, 4)
-        outline.quadTo(19, 4, 19, 7)
-        outline.lineTo(19, 11)
-        outline.quadTo(19, 14, 16, 14)
-        outline.lineTo(21, 21)
+        outline = QPainterPath(QPointF(7, 4))
+        outline.lineTo(17, 4)
+        outline.quadTo(20, 4, 20, 7)
+        outline.lineTo(20, 12)
+        outline.quadTo(20, 15, 17, 15)
+        outline.lineTo(12, 15)
+        outline.lineTo(6, 20)
+        outline.lineTo(7, 15)
+        outline.quadTo(4, 15, 4, 12)
+        outline.lineTo(4, 7)
+        outline.quadTo(4, 4, 7, 4)
+        outline.closeSubpath()
         painter.drawPath(outline)
-        painter.drawLine(21, 21, 17, 20)
-        painter.drawLine(21, 21, 21, 17)
-    elif name in {"highlight", "delete", "replace"}:
-        # Related text-operation marks share the same monochrome A geometry.
-        painter.drawLine(6, 17, 11, 5)
-        painter.drawLine(11, 5, 16, 17)
-        painter.drawLine(8, 12, 14, 12)
-        if name == "highlight":
-            painter.drawLine(5, 21, 18, 21)
-            painter.drawLine(5, 19, 5, 21)
-            painter.drawLine(18, 19, 18, 21)
-        else:
-            painter.drawLine(4, 14, 18, 10)
-            if name == "replace":
-                painter.drawLine(13, 21, 21, 21)
-                painter.drawLine(18, 18, 21, 21)
-                painter.drawLine(18, 23, 21, 21)
+        painter.drawLine(8, 9, 16, 9)
+    elif name == "highlight":
+        marker = QPainterPath(QPointF(5.5, 16.5))
+        marker.lineTo(6.5, 12)
+        marker.lineTo(15.5, 3)
+        marker.quadTo(16.2, 2.3, 17, 3)
+        marker.lineTo(20, 6)
+        marker.quadTo(20.7, 6.8, 20, 7.5)
+        marker.lineTo(11, 16.5)
+        marker.closeSubpath()
+        marker.moveTo(7, 11.5)
+        marker.lineTo(11.5, 16)
+        painter.drawPath(marker)
+        _paint_color_bar(painter, swatch or color)
+    elif name in {"delete", "replace"}:
+        _paint_struck_text(painter, show_caret=name == "replace")
+    elif name == "text-color":
+        painter.drawLine(7, 16, 12, 4)
+        painter.drawLine(12, 4, 17, 16)
+        painter.drawLine(9, 12, 15, 12)
+        _paint_color_bar(painter, swatch or color)
+    elif name == "bold":
+        pen = painter.pen()
+        pen.setWidthF(2.7)
+        painter.setPen(pen)
+        letter = QPainterPath(QPointF(7, 19))
+        letter.lineTo(7, 5)
+        letter.lineTo(13, 5)
+        letter.cubicTo(18, 5, 18, 12, 13, 12)
+        letter.lineTo(7, 12)
+        letter.moveTo(13, 12)
+        letter.cubicTo(19, 12, 19, 19, 13, 19)
+        letter.lineTo(7, 19)
+        painter.drawPath(letter)
+    elif name == "italic":
+        painter.drawLine(9, 5, 18, 5)
+        painter.drawLine(14, 5, 10, 19)
+        painter.drawLine(6, 19, 15, 19)
+    elif name in {"fill-color", "border-color"}:
+        _paint_color_square(painter, name, color, swatch)
+    elif name == "color-chevron":
+        pen = painter.pen()
+        pen.setWidthF(2.8)
+        painter.setPen(pen)
+        chevron = QPainterPath(QPointF(5, 9))
+        chevron.lineTo(12, 16)
+        chevron.lineTo(19, 9)
+        painter.drawPath(chevron)
     elif name == "layout":
         for x, y in ((4, 4), (14, 4), (4, 14), (14, 14)):
             painter.drawRoundedRect(x, y, 6, 6, 1, 1)
@@ -335,33 +382,62 @@ def _line_icon_pixmap(name: str, color: str, size: int, dpr: float) -> QPixmap:
     return pixmap
 
 
+def _paint_struck_text(painter: QPainter, *, show_caret: bool) -> None:
+    painter.save()
+    painter.translate(0, 0 if show_caret else 2)
+    pen = painter.pen()
+    pen.setWidthF(1.5)
+    painter.setPen(pen)
+    letters = QPainterPath()
+    letters.addEllipse(QRectF(2.5, 8, 4.5, 6.5))
+    letters.moveTo(7, 8)
+    letters.lineTo(7, 14.5)
+    letters.addEllipse(QRectF(10, 8, 4.5, 6.5))
+    letters.moveTo(10, 4.5)
+    letters.lineTo(10, 14.5)
+    letters.moveTo(21.5, 8.8)
+    letters.cubicTo(15.5, 5, 15.5, 17.5, 21.5, 13.7)
+    painter.drawPath(letters)
+    painter.drawLine(1, 11.2, 23, 11.2)
+    if show_caret:
+        caret = QPainterPath(QPointF(9, 21))
+        caret.lineTo(12, 17.5)
+        caret.lineTo(15, 21)
+        painter.drawPath(caret)
+    painter.restore()
+
+
+def _paint_color_bar(painter: QPainter, color: str) -> None:
+    fill = QColor(color)
+    painter.setPen(QPen(QColor(COLORS.secondary), .8) if fill.lightness() < 70 else Qt.PenStyle.NoPen)
+    painter.setBrush(fill)
+    painter.drawRoundedRect(QRectF(4, 19.5, 16, 2.6), 1.3, 1.3)
+
+
+def _paint_color_square(painter: QPainter, name: str, foreground: str, swatch: str | None) -> None:
+    color = QColor(swatch or foreground)
+    painter.setPen(QPen(QColor(foreground), 1.2))
+    rect = QRectF(4, 4, 16, 16)
+    if swatch is not None:
+        if name == "fill-color":
+            painter.setBrush(color)
+            if color.lightness() >= 70:
+                painter.setPen(Qt.PenStyle.NoPen)
+        else:
+            if color.lightness() < 70:
+                painter.drawRoundedRect(rect.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4)
+            painter.setPen(QPen(color, 2))
+    painter.drawRoundedRect(rect, 3, 3)
+    if swatch is None:
+        painter.drawLine(6, 18, 18, 6)
+
+
 def fill_swatch_icon(color: RgbColor | None, *, size: int = 20) -> QIcon:
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor(COLORS.primary), 1.5))
-    painter.setBrush(QColor(rgb_hex(color)) if color is not None else Qt.BrushStyle.NoBrush)
-    painter.drawRoundedRect(3, 3, size - 6, size - 6, 3, 3)
-    if color is None:
-        painter.setPen(QPen(QColor(COLORS.secondary), 1.4))
-        painter.drawLine(4, size - 4, size - 4, 4)
-    painter.end()
-    return QIcon(pixmap)
+    return icon("fill-color", size=size, swatch=rgb_hex(color) if color is not None else None)
 
 
 def border_swatch_icon(color: RgbColor | None, *, size: int = 20) -> QIcon:
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor(rgb_hex(color)) if color is not None else QColor(COLORS.secondary), 2.0))
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawRoundedRect(3, 3, size - 6, size - 6, 3, 3)
-    if color is None:
-        painter.drawLine(4, size - 4, size - 4, 4)
-    painter.end()
-    return QIcon(pixmap)
+    return icon("border-color", size=size, swatch=rgb_hex(color) if color is not None else None)
 
 
 def stroke_swatch_icon(color: RgbColor, *, size: int = 20) -> QIcon:
@@ -379,26 +455,12 @@ def stroke_swatch_icon(color: RgbColor, *, size: int = 20) -> QIcon:
     return QIcon(pixmap)
 
 
-def letter_icon(letter: str, color: RgbColor | str, *, bold: bool = False,
-                italic: bool = False, size: int = 20) -> QIcon:
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    font = QFont("Segoe UI", max(9, size - 5))
-    font.setBold(bold)
-    font.setItalic(italic)
-    painter.setFont(font)
-    glyph_color = QColor(rgb_hex(color) if isinstance(color, RgbColor) else color)
-    # A near-black letter must remain its real selected color, but needs the
-    # faintest keyline against a graphite popup to remain discoverable.
-    if glyph_color.lightness() < 70:
-        painter.setPen(QPen(QColor(COLORS.secondary), 1.0))
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            painter.drawText(pixmap.rect().translated(dx, dy), Qt.AlignmentFlag.AlignCenter, letter)
-    painter.setPen(glyph_color)
-    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, letter)
-    painter.end()
-    return QIcon(pixmap)
+def text_color_icon(color: RgbColor, *, size: int = 20) -> QIcon:
+    return icon("text-color", size=size, swatch=rgb_hex(color))
+
+
+def highlight_icon(color: RgbColor | None) -> QIcon:
+    return icon("highlight", swatch=rgb_hex(color) if color is not None else None)
 
 
 def configure_swatch_menu(menu: QMenu, entries: tuple[tuple[str, RgbColor | None, QAction], ...],
@@ -410,7 +472,7 @@ def configure_swatch_menu(menu: QMenu, entries: tuple[tuple[str, RgbColor | None
     layout.setSpacing(4)
     icon_for_role = {"stroke": stroke_swatch_icon, "fill": fill_swatch_icon,
                      "border": border_swatch_icon,
-                     "text": lambda color: letter_icon("A", color, bold=True)}[role]
+                     "text": text_color_icon}[role]
     for index, (name, color, action) in enumerate(entries):
         swatch = icon_for_role(color)
         # QToolButton mirrors its default QAction. Keeping the swatch on the
@@ -419,7 +481,7 @@ def configure_swatch_menu(menu: QMenu, entries: tuple[tuple[str, RgbColor | None
         button = QToolButton(host)
         button.setObjectName("colorControl")
         button.setProperty("swatch_role", role)
-        button.setProperty("swatch_renderer", "letter" if role == "text" else role)
+        button.setProperty("swatch_renderer", "text-color" if role == "text" else role)
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setFixedSize(QSize(28, 28))
         button.setIconSize(QSize(20, 20))

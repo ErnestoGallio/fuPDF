@@ -9,8 +9,10 @@ from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QToolButton, QVBoxLayout, QWidgetAction
 
 from pdf_annotator.app.main_window import MainWindow
-from pdf_annotator.app.ui_chrome import COLORS, CenteredMenuButton, icon, stroke_swatch_icon
-from pdf_annotator.domain.styles import PEN_COLOR_PRESETS
+from pdf_annotator.app.ui_chrome import (COLORS, CenteredMenuButton, border_swatch_icon,
+                                        fill_swatch_icon, highlight_icon, icon, stroke_swatch_icon,
+                                        text_color_icon)
+from pdf_annotator.domain.styles import PEN_COLOR_PRESETS, RgbColor
 from tests.conftest import close_window_discard, wait_until
 from tests.test_m6_viewer import _open
 
@@ -145,7 +147,7 @@ def test_context_capsule_reuses_swatch_popups_and_never_mutates_document(polishe
     assert window.context_text_fill_button.property("color_role") == "fill"
     assert window.context_text_border_button.property("color_role") == "border"
     assert window.context_text_color_button.property("color_role") == "text"
-    assert window.context_text_color_button.property("color_renderer") == "letter"
+    assert window.context_text_color_button.property("color_renderer") == "text-color"
     assert window.text_color_button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
     assert not window.text_color_button.icon().isNull()
     fill_swatches = window.text_fill_button.menu().findChildren(QToolButton)
@@ -154,10 +156,13 @@ def test_context_capsule_reuses_swatch_popups_and_never_mutates_document(polishe
     assert {button.property("swatch_role") for button in fill_swatches} == {"fill"}
     assert {button.property("swatch_role") for button in border_swatches} == {"border"}
     assert {button.property("swatch_role") for button in text_swatches} == {"text"}
-    assert {button.property("swatch_renderer") for button in text_swatches} == {"letter"}
+    assert {button.property("swatch_renderer") for button in text_swatches} == {"text-color"}
     assert all(not button.icon().isNull() for button in text_swatches)
-    assert window.context_bold_button.font().bold()
-    assert window.context_italic_button.font().italic()
+    assert window.context_bold_button.text() == "B"
+    assert window.context_italic_button.text() == "I"
+    for button, name in ((window.context_bold_button, "bold"), (window.context_italic_button, "italic")):
+        assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+        assert button.icon().pixmap(20, 20).toImage() == icon(name).pixmap(20, 20).toImage()
     assert window.context_text_size_spin.width() == 46
     assert window.context_text_size_spin.buttonSymbols().name == "NoButtons"
     assert all(button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
@@ -218,3 +223,24 @@ def test_context_control_sizes_centering_and_dropdown_hit_targets(polished_windo
     QTimer.singleShot(50, button.menu().hide)
     QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.content_rects()[1].center())
     assert shown.count() == 1
+
+
+@pytest.mark.parametrize("dpr", [1.0, 1.25, 1.5])
+def test_color_glyphs_keep_hue_and_transparency_at_display_density(app, dpr):
+    color = RgbColor(1, 0.5, 0)
+    wanted = QColor("#FF8000")
+
+    def pixels(glyph):
+        return glyph.pixmap(QSize(20, 20), dpr).toImage()
+
+    fill = pixels(fill_swatch_icon(color))
+    border = pixels(border_swatch_icon(color))
+    center = fill.width() // 2
+    assert fill.pixelColor(center, center) == wanted
+    assert border.pixelColor(center, center).alpha() == 0
+    assert pixels(fill_swatch_icon(None)) != fill
+    assert pixels(border_swatch_icon(None)) != border
+    for glyph in (text_color_icon(color), highlight_icon(color)):
+        image = pixels(glyph)
+        assert image.pixelColor(center, int(image.height() * .86)) == wanted
+        assert glyph.pixmap(QSize(20, 20), dpr, QIcon.Mode.Disabled).toImage() != image

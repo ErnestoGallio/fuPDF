@@ -1584,6 +1584,14 @@ singole verifiche automatiche e le prove native documentate.
 chiude senza scrivere le modifiche. **PASS** con Qt offscreen e backend
 Windows. Vedere anche AT-DOC-04 e `M33_1_REPORT.md`.
 
+## M33.2 — Icone degli strumenti
+
+**AT-M33.2-01 — Glifi e stati.** Verificare le icone di strumenti, proprietà
+e selezione del testo, il colore corrente, la trasparenza, gli stati attivo
+e disabilitato e l’apertura dei selettori. Verificare la leggibilità al
+100%, 125% e 150%. Collaudo manuale delle nuove icone **PASS**, confermato
+dall’utente. Vedere `M33_2_REPORT.md` per le verifiche Qt e le catture.
+
 ## M28.1 — Interface polish
 
 **AT-UI-POLISH-01 — Review descriptions.** Toggle both profiles and return
