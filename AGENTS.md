@@ -31,6 +31,8 @@ Implement only the requested milestone/task.
 
 The post-v1 review analysis specified in `PROJECT_SPEC.md` is a scoped
 exception for explicitly requested milestones and explicitly started reviews.
+M32.1 is a scoped post-v1 exception for deriving separate PDFs by page
+selection. It does not authorize in-place page editing.
 
 Do not add "helpful" features, abstractions, dependencies, settings, menu items or workflows that are not required by the current milestone or the project specification.
 
@@ -57,7 +59,7 @@ If something outside scope seems necessary for correctness, explain why before b
 These rules are mandatory:
 
 1. **Never use PyMuPDF from multiple threads.**
-2. Every user-open PDF owns exactly one persistent dedicated PDF worker process; a worker owns exactly one live writable document. M21.2 allows that thread to capture an immutable temporary snapshot and open one disposable instance backed by it for extraction. Change only the disposable instance and write only to a separate extract file. M21.4 also uses that disposable instance for read-only localization. It has no writable user session and closes before the operation returns.
+2. Every user-open PDF owns exactly one persistent dedicated PDF worker process; a worker owns exactly one live writable document. M21.2 allows that thread to capture an immutable temporary snapshot and open one disposable instance backed by it for extraction. Change only the disposable instance and write only to a separate extract file. M21.4 also uses that disposable instance for read-only localization. M32.1 uses at most one disposable instance at a time for page selection and separate candidate validation in the owner. Disposable instances have no writable user session and close before the operation returns.
 3. The only allowed extra PyMuPDF process is a short-lived read-only validator for a temporary full-save candidate.
 4. All PyMuPDF `Document`, `Page`, `Annot`, `DisplayList` and `TextPage` objects remain inside the process that owns them.
 5. Do not pass PyMuPDF objects through IPC.

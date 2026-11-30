@@ -28,7 +28,7 @@ def fingerprint(path: Path) -> str:
         return file_digest(file, "sha256").hexdigest()
 
 
-def write_snapshot(doc: "pymupdf.Document", path: Path) -> None:
+def write_snapshot(doc: "pymupdf.Document", path: Path, *, garbage: int = 0) -> None:
     import pymupdf
 
     # Pinned PyMuPDF 1.28.2 Document.save() calls JM_embedded_clean on the
@@ -38,6 +38,7 @@ def write_snapshot(doc: "pymupdf.Document", path: Path) -> None:
     options.dont_regenerate_id = 1
     options.do_preserve_metadata = 1
     options.do_encrypt = pymupdf.PDF_ENCRYPT_KEEP
+    options.do_garbage = garbage
     pymupdf.mupdf.pdf_save_document(pdf, str(path), options)
     if doc.is_repaired:
         raise ValueError("Snapshot serialization required repair")

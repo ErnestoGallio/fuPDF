@@ -86,7 +86,7 @@ def _parse(source: str) -> Any:
     return result
 
 
-def semantic_digest(doc: Any) -> str:
+def semantic_digest(doc: Any, *, roots=None, replacements=None, forbidden=frozenset()) -> str:
     """Conservative structural equivalence, with bounded per-object work.
 
     Dictionary order, indirect numbers and stream compression are immaterial.
@@ -98,7 +98,7 @@ def semantic_digest(doc: Any) -> str:
 
     def normalize(value):
         if isinstance(value, Ref):
-            if not 0 < value.number < doc.xref_length():
+            if value.number in forbidden or not 0 < value.number < doc.xref_length():
                 raise ValueError("Dangling PDF reference")
             if value.number not in labels:
                 labels[value.number] = len(labels)
@@ -114,13 +114,16 @@ def semantic_digest(doc: Any) -> str:
         digest.update(json.dumps(normalize(value), ensure_ascii=True, separators=(",", ":")).encode())
         digest.update(b"\n")
 
-    trailer = _parse(doc.pdf_trailer())
-    # Container offsets and file identifiers may change on a full save.
-    feed({key: value for key, value in trailer.items()
-          if key not in ("/Size", "/ID", "/Prev", "/XRefStm", "/Type", "/W", "/Index", "/Length", "/Filter", "/DecodeParms")})
+    if roots is None:
+        trailer = _parse(doc.pdf_trailer())
+        # Container offsets and file identifiers may change on a full save.
+        roots = {key: value for key, value in trailer.items()
+                 if key not in ("/Size", "/ID", "/Prev", "/XRefStm", "/Type", "/W", "/Index", "/Length", "/Filter", "/DecodeParms")}
+    feed(roots)
+    replacements = replacements or {}
     while queue:
         xref = queue.popleft()
-        obj = _parse(doc.xref_object(xref))
+        obj = replacements[xref] if xref in replacements else _parse(doc.xref_object(xref))
         if doc.xref_is_stream(xref):
             obj = {key: value for key, value in obj.items()
                    if key not in ("/Length", "/Filter", "/DecodeParms")}
@@ -187,12 +190,13 @@ def base_page_text(page: Any) -> str:
     return pymupdf.TextPage(display.get_textpage()).extractText()
 
 
-def inspect_document(doc: Any) -> dict:
+def inspect_pages(doc: Any, indices=None) -> str:
     if (not doc.is_pdf or doc.is_repaired or doc.needs_pass or doc.is_encrypted
             or (doc.metadata or {}).get("encryption") or doc.page_count < 1):
         raise ValueError("Invalid candidate PDF")
     pages = sha256()
-    for page in doc:
+    for index in range(doc.page_count) if indices is None else indices:
+        page = doc[index]
         pages.update(repr((tuple(page.rect), tuple(page.cropbox), tuple(page.mediabox), page.rotation)).encode())
         # FreeText contributes text to the default page extraction in 1.28.
         # Base-content equivalence must deliberately exclude annotations.
@@ -213,11 +217,14 @@ def inspect_document(doc: Any) -> dict:
                 quads = _parse(doc.xref_get_key(xref, "QuadPoints")[1])
                 if not isinstance(quads, list) or not quads or len(quads) % 8:
                     raise ValueError("Invalid text markup geometry")
-    result = {"pages": doc.page_count, "page_digest": pages.hexdigest(),
-              "semantic_digest": semantic_digest(doc), "locator_digest": locator_digest(doc)}
     if doc.is_repaired:
         raise ValueError("Candidate required repair")
-    return result
+    return pages.hexdigest()
+
+
+def inspect_document(doc: Any) -> dict:
+    return {"pages": doc.page_count, "page_digest": inspect_pages(doc),
+            "semantic_digest": semantic_digest(doc), "locator_digest": locator_digest(doc)}
 
 
 def validator_main(conn: Any, candidate: str, expected: dict, started_at: float) -> None:

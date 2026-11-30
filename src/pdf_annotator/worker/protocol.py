@@ -59,6 +59,8 @@ class Operation(str, Enum):
     ANNOTATION_SPIKE = "annotation_spike"
     SAVE_SPIKE = "save_spike"
     SAVE = "save"
+    DERIVE_PDF = "derive_pdf"
+    CANCEL_DERIVATION = "cancel_derivation"
     HOLD = "hold"
     CRASH = "crash"
     CLOSE = "close"
@@ -68,6 +70,7 @@ REVIEW_OPERATIONS = (Operation.REVIEW_SNAPSHOT, Operation.REVIEW_EXTRACT,
                      Operation.REVIEW_RELEASE_EXTRACT, Operation.REVIEW_RELEASE,
                      Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM, Operation.REVIEW_LOOKUP, Operation.REVIEW_TEXTUAL,
                      Operation.STRUCTURED_TEXT_PAGE)
+TARGETED_OPERATIONS = (*REVIEW_OPERATIONS, Operation.DERIVE_PDF)
 
 
 @dataclass(frozen=True)

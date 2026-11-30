@@ -1022,6 +1022,11 @@ Target AT-EXPORT-01/02 with focused offline checks. See `M31_2_REPORT.md`.
 
 ### M32 — Divisione ed estrazione delle pagine PDF
 
+M32.1 ha completato il motore post-v1 DERIVE-01 nel worker. AT-DERIVE-01–04
+PASS. Prima del consolidamento, la verifica indipendente dei quattro derivati
+ha confermato i 46 interventi nelle tre parti e i 20 nell’estratto, con le
+relative motivazioni. Vedere `M32_1_REPORT.md`.
+
 ### M33 — Rifinitura estetica dell'interfaccia
 
 ### M34 — Collaudo, packaging e release v0.20.0

@@ -49,7 +49,9 @@ Explicitly out of scope for v1:
 - arbitrary plug-ins or scripting;
 - browser/Electron/web-server architecture.
 
-Do not add any of these unless `PROJECT_SPEC.md` is explicitly changed first.
+Do not add any of these unless the specification defines a scoped extension.
+M32.1 authorizes the post-v1 engine for deriving separate PDFs by page
+selection. It adds no in-place page operations or desktop interface.
 
 ---
 
@@ -460,6 +462,12 @@ M26.6 uses one disposable read-only instance at a time in the owning worker.
 Each preparation or reply request closes it before returning. The session
 retains the extraction bindings and bounded geometry cache as plain data.
 
+M32.1 uses an immutable snapshot of the confirmed live revision. The owner may
+open one disposable PDF at a time on its own thread to select pages and write
+a temporary candidate, then reopen that candidate for read-only validation.
+The live document remains the only user session and retains its path, dirty
+state, revision and history.
+
 A short-lived **validation process** is allowed only for validating a temporary PDF produced during a safe full-save fallback. It must not mutate the live session document, must open only the temporary candidate file, and must terminate immediately after validation. This is not a render pool and does not relax the one persistent worker per open document rule.
 
 ## 4. Main window
@@ -568,6 +576,27 @@ native profiles remain read-only; no other annotation type gains color editing.
 ---
 
 ## 5. Functional requirements
+
+### DERIVE-01 — Split and extract separate PDFs (post-v1, M32.1)
+
+Extraction accepts a non-empty selection of physical pages, including the
+entire document. Output pages occur once, in source order. Split accepts one
+or more distinct physical breakpoints before the last page. Each breakpoint
+ends the preceding output, and all source pages appear exactly once. For UI
+ordinals, pass page number minus one. Printed page labels are independent.
+
+Both operations capture the confirmed live revision, including unsaved
+changes, and preserve native page content, geometry and annotation objects.
+Keep links to retained pages, remove links to excluded pages and preserve
+external links. Retain pertinent bookmarks and their ancestors. A retained
+ancestor whose destination is excluded becomes a non-navigating heading.
+Preserve page labels and document metadata. Reject unsupported structures
+that prevent proving preservation.
+
+Require distinct destinations that cannot overwrite the source. Existing
+destinations require explicit authorization bound to their known identities.
+Validate all candidates before publication. Support cancellation before
+publication and roll back the batch on recoverable publication errors.
 
 Requirement IDs are stable and are referenced by `ACCEPTANCE_TESTS.md`.
 

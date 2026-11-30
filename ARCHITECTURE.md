@@ -1531,6 +1531,40 @@ M0 must spike-test the Windows handle/replacement/reopen sequence before product
 
 Do not casually enable cleanup/garbage/linearization options that could alter unrelated structure.
 
+### 16.5 M32.1 — PDF derivation
+
+`DERIVE_PDF` is a nonblocking worker request ordered with the source's
+annotation commands. The envelope binds document ID, generation and request
+ID. The payload contains `mode` (`extract` or `split`), `indices` (zero-based
+physical pages), `revision`, ordered `targets` (canonical path plus expected
+existing FileIdentity or null), and `overwrite`. The caller consumes the
+targeted reply, which returns the confirmed revision, output page counts in
+destination order, timings and any paths needing cleanup or recovery. When
+a desktop caller is introduced, it must reserve all targets against open
+sessions and other writes using the file identity service.
+
+The owner serializes a single private snapshot and verifies its graph against
+the live revision. For each candidate it opens a disposable instance, selects
+pages in source order, checks or restores page labels and catalog metadata,
+writes a sibling candidate and closes the instance. It reopens only that
+candidate for validation, still on the owning thread. Safe-save structural
+and page checks are reused for the projected graph. The graph includes native
+annotation objects, relationships, decoded appearance and page resource
+streams. Page/xref and navigation checks reject dangling destinations and
+references to excluded pages. Garbage collection removes unreachable objects
+without renumbering retained ones. No change is applied to the live session.
+
+The IPC thread can send `CANCEL_DERIVATION` for the same request while it waits
+for the reply. The worker checks for it between steps and immediately before
+publication. Cancellation after that boundary leaves the transaction to
+finish or roll back. All paths are checked before generation and rechecked
+before publishing. Sibling backups retain authorized existing targets.
+Final files are installed with an operation that fails if a new file has
+claimed the name. A failed batch is rolled back in reverse order. Recovery
+paths are reported if external interference prevents restoration. Each file
+is published atomically. The batch can be transiently visible during publish
+or rollback and has no process-crash atomicity across multiple paths.
+
 ## 17. Worker failure handling
 
 The GUI must monitor worker liveness and must also support bounded graceful shutdown.

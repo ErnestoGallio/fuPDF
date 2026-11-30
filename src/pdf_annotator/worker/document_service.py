@@ -1,4 +1,4 @@
-"""Persistent user-document owner: metadata and bounded rendering, no mutations."""
+"""Persistent owner of a user PDF and its serialized worker operations."""
 
 from dataclasses import asdict, dataclass, replace
 import logging
@@ -151,6 +151,10 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
             request = decode(conn.recv_bytes(frame_limit(source.raster_limit)), source.raster_limit)
             if not isinstance(request, Request):
                 raise ValueError("Expected request")
+            if request.operation == Operation.CANCEL_DERIVATION:
+                # A cancellation sent just before the final reply may arrive
+                # after the commit barrier. It has no separate response.
+                continue
             payload, error, pixels = {}, None, b""
             prepared_frame = None
             closing = request.operation == Operation.CLOSE
@@ -182,6 +186,24 @@ def run_document_worker(conn: Any, document_id: str, source: DocumentSource, *,
                                                        (doc.metadata or {}).get("format", "PDF")))
                 elif request.operation == Operation.PAGE_GEOMETRY and doc is not None:
                     payload = asdict(page_geometry(doc, request.payload))
+                elif request.operation == Operation.DERIVE_PDF and doc is not None:
+                    from .derived_documents import DeriveError, derive_documents
+
+                    def is_cancelled() -> bool:
+                        if not conn.poll(0):
+                            return False
+                        signal = decode(conn.recv_bytes(frame_limit(source.raster_limit)), source.raster_limit)
+                        if signal != replace(request, operation=Operation.CANCEL_DERIVATION, payload={}):
+                            raise ValueError("Invalid derivation cancellation")
+                        return True
+
+                    try:
+                        payload = derive_documents(doc, current_identity, dispatcher.document_revision,
+                                                   request.payload, is_cancelled)
+                    except DeriveError as exc:
+                        error = ErrorInfo(exc.code, str(exc))
+                        if exc.paths:
+                            payload["recovery_paths"] = list(exc.paths)
                 elif request.operation == Operation.REVIEW_SNAPSHOT and doc is not None:
                     data = request.payload
                     if set(data) != {"workspace"} or not isinstance(data["workspace"], str):

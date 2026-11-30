@@ -1714,3 +1714,25 @@ manual evidence is recorded.
   simulated replies through native application and Save As. Keep PyMuPDF out
   of the Qt and engine-free pytest processes. **PASS** for the targeted
   automated cases. Five opt-in corpus cases were skipped.
+
+## M32.1 — Native PDF derivation
+
+- **AT-DERIVE-01 — Page contract and content.** Split at one or more valid
+  breakpoints. Extract consecutive, nonconsecutive, single or all pages in
+  source order without duplicates. Verify rotated and cropped geometry,
+  Unicode text, embedded fonts, images, vector content and rendering.
+- **AT-DERIVE-02 — Native annotations and navigation.** Verify all seven
+  tools, including grouped corrections, replies, popups and appearance.
+  Keep retained-page links, external links, pertinent bookmarks and
+  hierarchy, page labels and metadata. Reopen in fuPDF, edit and save a
+  retained annotation.
+- **AT-DERIVE-03 — Live binding and transaction.** Include unsaved edits,
+  keep source bytes, path and session history intact, reject stale identity
+  or revision and keep PyMuPDF out of Qt. Exercise invalid destinations,
+  explicit overwrite, cancellation, write failure and rollback.
+- **AT-DERIVE-04 — Local editorial sample.** When available, derive three
+  PDFs plus a nonconsecutive extract from the M31.1 proof. Compare native
+  text, geometry and rendering and account for every relevant correction
+  and its rationale. Keep the material local. **PASS** on the reconstructed
+  M31.1 proof. The independent recheck confirmed 46 interventions in the three
+  split files and 20 in the extract, including their rationales.

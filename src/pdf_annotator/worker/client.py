@@ -20,7 +20,7 @@ from typing import Any, Callable, TYPE_CHECKING
 from .document_service import DocumentSource
 from .protocol import (ErrorInfo, MAX_IN_FLIGHT_RASTERS,
                        MAX_IN_FLIGHT_RASTER_BYTES, MAX_PENDING_REQUESTS,
-                       MAX_SINGLE_RASTER_BYTES, REVIEW_OPERATIONS, Operation, Request, Response,
+                       MAX_SINGLE_RASTER_BYTES, REVIEW_OPERATIONS, TARGETED_OPERATIONS, Operation, Request, Response,
                        decode, encode, frame_limit)
 
 if TYPE_CHECKING:
@@ -103,6 +103,8 @@ class WorkerClient:
         self._latest_render = 0
         self._latest_appearance = 0
         self._review_request_id: int | None = None
+        self._derivation_request_id: int | None = None
+        self._cancel_derivation = Event()
         self._review_paused = False
         self._review_file_lock = Lock()
         self._lock = Lock()
@@ -144,6 +146,14 @@ class WorkerClient:
         with self._lock:
             self._latest_appearance = -1
 
+    def cancel_derivation(self, request_id: int) -> bool:
+        """Request cancellation before the worker's publication barrier."""
+        with self._lock:
+            if request_id != self._derivation_request_id or request_id is None:
+                return False
+            self._cancel_derivation.set()
+            return True
+
     def submit(self, operation: Operation, payload: dict | None = None) -> int | None:
         """Return None for backpressure; never wait for a worker or pipe."""
         with self._lock:
@@ -151,6 +161,11 @@ class WorkerClient:
                 return None
             if len(self._records) >= MAX_PENDING_REQUESTS:
                 return None
+            if operation == Operation.DERIVE_PDF and (
+                    self._derivation_request_id is not None or not isinstance(self.fixture, DocumentSource)):
+                return None
+            if operation == Operation.CANCEL_DERIVATION:
+                raise ValueError("Use cancel_derivation for transport cancellation")
             if operation in REVIEW_OPERATIONS:
                 if (self._review_paused or not isinstance(self.fixture, DocumentSource)
                         or self._review_request_id is not None
@@ -176,6 +191,8 @@ class WorkerClient:
                 self._latest_appearance = request_id
             elif operation in REVIEW_OPERATIONS:
                 self._review_request_id = request_id
+            elif operation == Operation.DERIVE_PDF:
+                self._derivation_request_id = request_id
             self._requests.put_nowait(request)
             self.submitted_counts[operation] += 1
             return request_id
@@ -185,6 +202,9 @@ class WorkerClient:
             reserved = self._records.pop(request_id, False)
             if self._review_request_id == request_id:
                 self._review_request_id = None
+            if self._derivation_request_id == request_id:
+                self._derivation_request_id = None
+                self._cancel_derivation.clear()
         if reserved:
             self.budget.release()
 
@@ -194,10 +214,10 @@ class WorkerClient:
             raise ValueError("Invalid request identity")
         with self._lock:
             if request_id is None and not include_review:
-                # Review replies can own files. Only the targeted consumer
-                # may adopt them, including while Save drains ordinary reads.
+                # File-operation replies belong to their targeted consumer,
+                # including while Save drains ordinary reads.
                 request_id_to_pop = next((key for key in reversed(self._deferred)
-                                          if self._deferred[key].operation not in REVIEW_OPERATIONS), None)
+                                          if self._deferred[key].operation not in TARGETED_OPERATIONS), None)
                 response = self._deferred.pop(request_id_to_pop, None)
             elif request_id is None and self._deferred:
                 _, response = self._deferred.popitem()
@@ -227,7 +247,7 @@ class WorkerClient:
                 self._release(response.request_id)
                 continue
             if response.request_id != request_id and (
-                    request_id is not None or (not include_review and response.operation in REVIEW_OPERATIONS)):
+                    request_id is not None or (not include_review and response.operation in TARGETED_OPERATIONS)):
                 with self._lock:
                     self._deferred[response.request_id] = response
                 continue
@@ -243,16 +263,25 @@ class WorkerClient:
             self._closing.set()
 
     def _exchange(self, conn, process, request: Request) -> Response:
+        deriving = request.operation == Operation.DERIVE_PDF
+        if deriving and self._cancel_derivation.is_set():
+            return Response(self.document_id, request.document_generation, request.request_id,
+                            request.operation, False, error=ErrorInfo("DERIVE_CANCELLED", "Operazione annullata."))
+        wire_cancelled = False
         conn.send_bytes(encode(request))
         started = monotonic()
         while not conn.poll(0.02):
             if not process.is_alive():
                 raise ChildProcessError("Worker exited")
-            if self._closing.is_set() and monotonic() - self._close_at > self._shutdown_timeout:
+            if deriving and not wire_cancelled and (self._closing.is_set() or self._cancel_derivation.is_set()):
+                conn.send_bytes(encode(replace(request, operation=Operation.CANCEL_DERIVATION, payload={})))
+                wire_cancelled = True
+            if (not deriving and self._closing.is_set()
+                    and monotonic() - self._close_at > self._shutdown_timeout):
                 raise TimeoutError("Shutdown deadline")
             # The validator has its own bounded lifetime. Never kill its owner
             # at the ordinary render timeout while an atomic save is running.
-            long_pdf_io = request.operation in (Operation.SAVE, Operation.REVIEW_SNAPSHOT, Operation.REVIEW_EXTRACT,
+            long_pdf_io = deriving or request.operation in (Operation.SAVE, Operation.REVIEW_SNAPSHOT, Operation.REVIEW_EXTRACT,
                                                 Operation.REVIEW_LOCALIZE, Operation.REVIEW_CONFIRM, Operation.REVIEW_TEXTUAL)
             timeout = max(self._request_timeout, 600) if long_pdf_io else self._request_timeout
             if monotonic() - started > timeout:
