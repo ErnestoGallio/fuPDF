@@ -4,12 +4,14 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QLabel, QMenuBar, QTabBar, QToolBar, QWidgetAction
 
 from pdf_annotator.app.main_window import MainWindow
-from pdf_annotator.app.ui_chrome import COLORS
+from pdf_annotator.app import typography
+from pdf_annotator.app.branding import WORDMARK_PATH
+from pdf_annotator.app.ui_chrome import CHROME, COLORS
 from pdf_annotator.viewer.layout_engine import LayoutMode
 from tests.conftest import close_window_discard, wait_until
 from tests.test_m6_viewer import _open
@@ -38,8 +40,18 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert menu.isVisible()
     assert menu.height() > 0
     assert menu.minimumHeight() > 0
+    for widget in (menu, window.file_menu, window.tabs.tabBar(), window.find_bar):
+        assert widget.font().family() == window.font().family()
     assert menu.cornerWidget(Qt.Corner.TopLeftCorner) is window.chrome_brand
-    assert window.chrome_brand_name.text() == "fuPDF"
+    assert window.chrome_brand_name.accessibleName() == "fuPDF"
+    wordmark = window.chrome_brand_name.pixmap()
+    assert wordmark.hasAlphaChannel()
+    assert wordmark.deviceIndependentSize().width() <= window.chrome_brand_name.width()
+    assert QImage(str(WORDMARK_PATH)).width() >= 3 * window.chrome_brand_name.width()
+    brand_icon = window.chrome_brand.findChild(QLabel, "chromeBrandIcon")
+    assert brand_icon.width() > 24
+    assert not brand_icon.pixmap().isNull()
+    assert abs(brand_icon.geometry().center().y() - window.chrome_brand_name.geometry().center().y()) <= 1
     assert window.chrome_brand.isVisible()
     assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
     menu_actions = {action.text(): action for action in menu.actions()}
@@ -49,6 +61,17 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
         assert menu.rect().contains(geometry.center())
     assert window.chrome_brand.geometry().right() < menu.actionGeometry(menu_actions["File"]).left()
     assert [action.text() for action in menu.actions()] == ["File", "Modifica", "Visualizza"]
+
+    def assert_flat_empty_window():
+        assert window.tabs.count() == 0
+        pixmap = window.grab()
+        image = pixmap.toImage()
+        # The center stripe misses text and crosses both old pane borders.
+        x = image.width() // 2
+        assert all(image.pixelColor(x, y) == QColor(CHROME.background) for y in range(image.height()))
+
+    assert_flat_empty_window()
+    assert window.statusBar().currentMessage() == "Apri un PDF."
 
     # Exercise the visible File menu rather than merely inspecting QAction
     # ownership: it must still reach the existing asynchronous open dialog.
@@ -62,7 +85,7 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     window.file_dialog.reject()
     wait_until(lambda: window.file_dialog is None)
 
-    _session, view = _open(window, first)
+    session, view = _open(window, first)
     tab_bar = window.tabs.tabBar()
     assert not any(bar.windowTitle() == "Zoom" for bar in window.findChildren(QToolBar))
     assert 0 <= tab_bar.x() - (menu.x() + menu.width()) <= 4
@@ -73,6 +96,11 @@ def test_document_chrome_uses_one_menu_and_tab_row_without_legacy_toolbar(chrome
     assert abs(menu_center - tab_center) <= 2
     assert view.mapTo(window, QPoint()).y() >= tab_bar.mapTo(window, QPoint()).y() + tab_bar.height()
     assert window.annotation_palette.isVisible()
+    assert window.page_count_label.text() == f"{session.page_count} pagine"
+    assert window.manager.request_close(session.document_id)
+    wait_until(lambda: window.tabs.count() == 0)
+    assert window.page_count_label.text() == ""
+    assert_flat_empty_window()
 
 
 def test_view_menu_owns_existing_layout_and_zoom_actions_per_active_tab(chrome_window):
@@ -111,6 +139,8 @@ def test_compact_chrome_keeps_tab_switch_close_and_overflow_controls(chrome_wind
     second_session, _second_view = _open(window, second)
     bar = window.tabs.tabBar()
     assert bar.tabsClosable() and bar.usesScrollButtons()
+    assert bar.elideMode() == Qt.TextElideMode.ElideMiddle
+    assert bar.tabToolTip(0) == first.name and bar.tabToolTip(1) == second.name
     window.resize(760, 460)
     QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
     wait_until(lambda: window.manager.active_id == first_session.document_id)
@@ -174,7 +204,8 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     assert handle.title() == "fuPDF"
     assert not window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     background = window.grab().toImage().pixelColor(0, 0)
-    assert background.alpha() == 255 and background.name().upper() == COLORS.app.upper()
+    assert background.alpha() == 255 and background.name().upper() == CHROME.background.upper()
+    assert window.mask().isEmpty()
     assert window.tabs.mapTo(window, QPoint()).y() == chrome.RESIZE_BORDER
     assert window.tabs.cornerWidget(Qt.Corner.TopRightCorner) is chrome.controls
     assert chrome.controls.isVisible()
@@ -182,6 +213,8 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
         assert button.isVisible() and button.width() == 40
         assert button.height() == window.chrome_menu_bar.height()
         assert not button.icon().isNull()
+        assert button.focusPolicy() == Qt.FocusPolicy.TabFocus
+        assert button.toolTip() == button.accessibleName()
         assert not chrome.is_title_area(button, button.rect().center())
         assert not chrome.is_title_area(chrome.controls, button.geometry().center())
     calls = []
@@ -194,7 +227,8 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     wait_until(window.isMaximized)
     assert chrome.maximize_button.accessibleName() == "Ripristina"
     assert window.contentsMargins().isNull()
-    QTest.mouseClick(chrome.maximize_button, Qt.MouseButton.LeftButton)
+    chrome.maximize_button.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(chrome.maximize_button, Qt.Key.Key_Space)
     wait_until(lambda: not window.isMaximized())
     assert window.contentsMargins().left() == chrome.RESIZE_BORDER
     QTest.mouseClick(chrome.maximize_button, Qt.MouseButton.LeftButton)
@@ -206,6 +240,36 @@ def test_qt_chrome_owns_caption_controls_and_background_move(chrome_window, monk
     wait_until(lambda: not window.isMinimized())
     QTest.mouseClick(chrome.close_button, Qt.MouseButton.LeftButton)
     wait_until(lambda: window.manager.is_shutdown and not window.isVisible())
+
+
+@pytest.mark.parametrize(("recognized", "expected"), [
+    (("Segoe UI Variable", "Segoe UI"), "Segoe UI Variable"),
+    (("Segoe UI",), "Segoe UI"),
+    ((), "System UI"),
+])
+def test_typography_uses_the_first_family_qt_resolves(app, monkeypatch, recognized, expected):
+    system = QFont("System UI", 9)
+    monkeypatch.setattr(QFontDatabase, "systemFont", lambda _role: system)
+    monkeypatch.setattr(QFontDatabase, "families", lambda: ["Segoe UI Variable", "Segoe UI"])
+
+    class FontInfo:
+        def __init__(self, font):
+            self.font = font
+
+        def family(self):
+            return self.font.family() if self.font.family() in recognized else system.family()
+
+        def pixelSize(self):
+            return 12
+
+    monkeypatch.setattr(typography, "QFontInfo", FontInfo)
+    resolved = typography.interface_font()
+    assert resolved.family() == expected
+    if recognized:
+        assert resolved.pixelSize() == 13 and resolved.weight() == QFont.Weight.Normal
+        assert typography.status_font(resolved).pixelSize() == 12
+    else:
+        assert resolved == system
 
 
 def test_repeated_menu_clicks_never_start_a_window_move(chrome_window, monkeypatch):
@@ -238,7 +302,10 @@ def test_center_caption_delegates_drag_before_during_and_after_documents(chrome_
 
     def center():
         tabs = window.tabs
-        point = QPoint(tabs.width() // 2, window.chrome_menu_bar.height() // 2)
+        menu = window.chrome_menu_bar
+        # At fractional DPR the offscreen maximized desktop can put the
+        # geometric midpoint inside the menu corner widget.
+        point = QPoint(max(tabs.width() // 2, menu.geometry().right() + 8), menu.height() // 2)
         bar = tabs.tabBar()
         if bar.count():
             point.setX(max(point.x(), bar.mapTo(tabs, bar.tabRect(bar.count() - 1).topRight()).x() + 8))

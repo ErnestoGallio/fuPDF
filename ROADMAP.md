@@ -1035,4 +1035,9 @@ NOT RUN. Vedere `M32_2_REPORT.md` e `M32_2A_REPORT.md`.
 
 ### M33 — Rifinitura estetica dell'interfaccia
 
+M33.1 completata. Il collaudo manuale della nuova interfaccia Windows ha
+avuto esito positivo secondo conferma dell’utente. Il consolidamento include
+allineamento del marchio, superficie uniforme e conferme Qt in italiano.
+Vedere AT-M33.1-01–02 e `M33_1_REPORT.md`.
+
 ### M34 — Collaudo, packaging e release v0.20.0

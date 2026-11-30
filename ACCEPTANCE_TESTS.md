@@ -1571,6 +1571,19 @@ proposals and the two isolated targets. Confirm the cause in the native
 authorization step, preserve real conflicts and the previous-snapshot
 fallback, and verify the saved native groups, reasons and page streams.
 
+## M33.1 — Tipografia e cornice
+
+**AT-M33.1-01 — Barra superiore e superficie.** Verificare allineamento di
+icona e wordmark, area vuota uniforme, chiarezza del viewer con PDF aperto e
+funzionamento di menu, schede e controlli finestra. Collaudo manuale
+dell’interfaccia **PASS**, confermato dall’utente. Il report distingue le
+singole verifiche automatiche e le prove native documentate.
+
+**AT-M33.1-02 — Conferma di chiusura in italiano.** Verificare «Salva»,
+«Non salvare» e «Annulla». Invio seleziona Salva, Esc annulla e Non salvare
+chiude senza scrivere le modifiche. **PASS** con Qt offscreen e backend
+Windows. Vedere anche AT-DOC-04 e `M33_1_REPORT.md`.
+
 ## M28.1 — Interface polish
 
 **AT-UI-POLISH-01 — Review descriptions.** Toggle both profiles and return

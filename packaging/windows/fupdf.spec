@@ -19,6 +19,7 @@ a = Analysis(
     datas=[(str(assets / "fonts"), "pdf_annotator/assets/fonts"),
            (str(assets / "branding/fupdf.png"), "pdf_annotator/assets/branding"),
            (str(assets / "branding/fupdf.ico"), "pdf_annotator/assets/branding"),
+           (str(assets / "branding/wordmark.png"), "pdf_annotator/assets/branding"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/prompt.txt"),
             "pdf_annotator/services/review_contract"),
            (str(ROOT / "src/pdf_annotator/services/review_contract/textual_prompt.txt"),

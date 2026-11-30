@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QSize, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QColor, QFont, QIcon, QKeySequence
-from PySide6.QtWidgets import (QAbstractSpinBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QColor, QIcon, QKeySequence
+from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMenuBar, QMessageBox, QPushButton, QSpinBox,
                                QGraphicsDropShadowEffect, QTabWidget, QToolBar, QToolButton,
                                QVBoxLayout, QWidget, QWidgetAction)
@@ -16,13 +16,15 @@ from ..domain.styles import (PEN_COLOR_PRESETS, HIGHLIGHT_COLOR_PRESETS, RgbColo
 from ..viewer.pdf_view import PdfView
 from ..viewer.layout_engine import LayoutMode
 from .document_manager import DocumentManager
+from .message_dialog import warning_dialog
 from .derivation_dialog import DerivationDialog
 from .document_session import Lifecycle
 from .review_controller import ReviewController
 from .review_dialog import ReviewDialog
 from .annotation_sidebar import AnnotationSidebar
 from .canonical_fonts import ensure_canonical_editor_fonts
-from .branding import APPLICATION_NAME, ICON_PATH
+from .branding import APPLICATION_NAME, ICON_PATH, WORDMARK_PATH
+from .typography import interface_font, status_font
 from .ui_chrome import (COLORS, CenteredMenuButton, DocumentTabBar, application_stylesheet,
                         border_swatch_icon, configure_swatch_menu,
                         fill_swatch_icon, icon, letter_icon, stroke_swatch_icon)
@@ -66,12 +68,14 @@ class _FloatingPalette(QFrame):
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
+        # Qt has platform defaults for menus, tabs and toolbars. Set the
+        # application font before creating widgets so they share one family.
+        QApplication.setFont(interface_font())
         super().__init__()
         # Tests and alternate launchers construct MainWindow directly. Keep the
         # same controlled private-font gate as the normal executable path.
         ensure_canonical_editor_fonts()
         self.setWindowTitle(APPLICATION_NAME)
-        self.setFont(QFont("Segoe UI", 10))
         self.setStyleSheet(application_stylesheet())
         self.resize(760, 460)
         self.manager = DocumentManager(self)
@@ -81,6 +85,7 @@ class MainWindow(QMainWindow):
         self.tabs.setObjectName("documentTabs")
         self.tabs.setTabBar(DocumentTabBar(self.tabs))
         self.tabs.setTabsClosable(True)
+        self.tabs.setElideMode(Qt.TextElideMode.ElideMiddle)
         self.setCentralWidget(self.tabs)
         # Keep Qt's existing tab bar authoritative for lifecycle, close
         # controls and keyboard navigation. A corner menu bar makes it share
@@ -90,15 +95,25 @@ class MainWindow(QMainWindow):
         self.chrome_brand = QWidget(self.chrome_menu_bar)
         self.chrome_brand.setObjectName("chromeBrand")
         brand_layout = QHBoxLayout(self.chrome_brand)
-        brand_layout.setContentsMargins(8, 0, 14, 0)
-        brand_layout.setSpacing(7)
+        brand_layout.setContentsMargins(9, 0, 13, 0)
+        brand_layout.setSpacing(3)
         brand_icon = QLabel(self.chrome_brand)
+        brand_icon.setObjectName("chromeBrandIcon")
+        brand_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # The wordmark's descender lowers its bounds more than its visual center.
+        brand_icon.setContentsMargins(0, 0, 0, 4)
         # Retain enough source pixels when the native window moves to a denser screen.
-        brand_icon.setPixmap(QIcon(str(ICON_PATH)).pixmap(QSize(22, 22), 3.0))
-        brand_icon.setFixedSize(22, 22)
+        icon_box = QSize(31, 24)
+        brand_icon.setPixmap(QIcon(str(ICON_PATH)).pixmap(icon_box, 3.0))
+        brand_icon.setFixedSize(icon_box)
         brand_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.chrome_brand_name = QLabel(APPLICATION_NAME, self.chrome_brand)
+        self.chrome_brand_name = QLabel(self.chrome_brand)
         self.chrome_brand_name.setObjectName("chromeBrandName")
+        self.chrome_brand_name.setAccessibleName(APPLICATION_NAME)
+        self.chrome_brand_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.chrome_brand_name.setPixmap(QIcon(str(WORDMARK_PATH)).pixmap(QSize(52, 23), 3.0))
+        self.chrome_brand_name.setFixedSize(52, 23)
+        self.chrome_brand_name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         brand_layout.addWidget(brand_icon)
         brand_layout.addWidget(self.chrome_brand_name)
         self.chrome_menu_bar.setCornerWidget(self.chrome_brand, Qt.Corner.TopLeftCorner)
@@ -144,10 +159,12 @@ class MainWindow(QMainWindow):
         self.find_action.triggered.connect(self._open_find_bar)
         self.addAction(self.find_action)
         self.view_menu = self.chrome_menu_bar.addMenu("Visualizza")
+        for menu in (self.file_menu, self.edit_menu, self.view_menu):
+            menu.setObjectName("documentChromePopup")
         # With no document tabs Qt gives QTabBar a zero height and propagates
         # that height to corner widgets. Calculate the menu hint only after
         # its entries exist, then reserve one compact row for File -> Apri.
-        chrome_height = max(32, self.chrome_menu_bar.sizeHint().height())
+        chrome_height = max(34, self.chrome_menu_bar.sizeHint().height())
         self.chrome_menu_bar.setFixedHeight(chrome_height)
         self.tabs.tabBar().setMinimumHeight(chrome_height)
         self.tabs.currentChanged.connect(self._tab_activated)
@@ -171,6 +188,7 @@ class MainWindow(QMainWindow):
         self.review_indicator.setText("Revisione IA")
         self.review_indicator.setToolTip("Apri il monitor della revisione IA")
         self.review_indicator.clicked.connect(lambda: self._open_review(self.reviews.monitor_document()))
+        self.statusBar().setFont(status_font(self.font()))
         self.statusBar().addPermanentWidget(self.review_indicator)
         self.review_indicator.hide()
         self.reviews.changed.connect(self._update_review_indicator)
@@ -1175,9 +1193,8 @@ class MainWindow(QMainWindow):
         self._update_zoom_controls()
 
     def _confirm_overwrite(self, document_id: str, path: str) -> None:
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "Sovrascrivi PDF",
-                             f"Sostituire il file esistente?\n{path}",
-                             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel, self)
+        dialog = warning_dialog("Sovrascrivi PDF", f"Sostituire il file esistente?\n{path}",
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel, self)
         dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
         dialog.finished.connect(lambda result: self.manager.saves.confirm_overwrite(
             document_id, result == QMessageBox.StandardButton.Yes))
@@ -1255,7 +1272,9 @@ class MainWindow(QMainWindow):
         widget.setEnabled(not session.saving)
         if session.saving:
             widget.sticky_note_reader.dismiss()
-        self.tabs.setTabText(self.tabs.indexOf(widget), name + (" *" if session.dirty else ""))
+        index = self.tabs.indexOf(widget)
+        self.tabs.setTabText(index, name + (" *" if session.dirty else ""))
+        self.tabs.setTabToolTip(index, name)
         if session.lifecycle == Lifecycle.FAILED:
             widget.show_failure(session.error.message)
         self._activate_tab(self.manager.active_id)
@@ -1422,18 +1441,18 @@ class MainWindow(QMainWindow):
         return False
 
     def _close_choice(self, session) -> QMessageBox.StandardButton:
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "Modifiche non salvate",
-                             f"Salvare le modifiche a {Path(session.canonical_path).name}?",
-                             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
-                             | QMessageBox.StandardButton.Cancel, self)
+        dialog = warning_dialog("Modifiche non salvate",
+                                f"Salvare le modifiche a {Path(session.canonical_path).name}?",
+                                QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
+                                | QMessageBox.StandardButton.Cancel, self)
         dialog.setDefaultButton(QMessageBox.StandardButton.Save)
         return dialog.exec()
 
     def _confirm_review_close(self, session) -> bool:
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "Revisione in corso",
-                             "Chiudere il PDF interromperà la revisione di "
-                             f"{Path(session.canonical_path).name}. I risultati già acquisiti resteranno nell’archivio.",
-                             QMessageBox.StandardButton.Close | QMessageBox.StandardButton.Cancel, self)
+        dialog = warning_dialog("Revisione in corso",
+                                "Chiudere il PDF interromperà la revisione di "
+                                f"{Path(session.canonical_path).name}. I risultati già acquisiti resteranno nell’archivio.",
+                                QMessageBox.StandardButton.Close | QMessageBox.StandardButton.Cancel, self)
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
         return dialog.exec() == QMessageBox.StandardButton.Close

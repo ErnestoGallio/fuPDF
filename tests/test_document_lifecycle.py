@@ -8,7 +8,8 @@ import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 import pytest
 
@@ -219,9 +220,19 @@ def test_dirty_guard_vetoes_tab_and_app_close_without_fake_save(pdf_files, manag
     assert errors[-1] == (a.document_id, "DIRTY_CLOSE_BLOCKED")
 
 
-def test_dirty_dialog_offers_save_discard_and_cancel(pdf_files, window):
+@pytest.mark.parametrize(("key", "expected"), [
+    (Qt.Key.Key_Escape, QMessageBox.StandardButton.Cancel),
+    (Qt.Key.Key_Return, QMessageBox.StandardButton.Save),
+    (None, QMessageBox.StandardButton.Discard),
+])
+def test_dirty_dialog_offers_save_discard_and_cancel(pdf_files, window, key, expected):
     observed = {}
     session = opened(window.manager, pdf_files / "normal.pdf")
+    labels = {
+        QMessageBox.StandardButton.Save: "Salva",
+        QMessageBox.StandardButton.Discard: "Non salvare",
+        QMessageBox.StandardButton.Cancel: "Annulla",
+    }
 
     def inspect_dialog():
         dialog = next((widget for widget in QApplication.topLevelWidgets()
@@ -231,10 +242,15 @@ def test_dirty_dialog_offers_save_discard_and_cancel(pdf_files, window):
             return
         observed["text"] = dialog.text()
         observed["buttons"] = dialog.standardButtons()
-        dialog.button(QMessageBox.StandardButton.Cancel).click()
+        observed["labels"] = {standard: dialog.button(standard).text() for standard in labels}
+        if key is None:
+            dialog.button(expected).click()
+        else:
+            QTest.keyClick(dialog, key)
 
     QTimer.singleShot(0, inspect_dialog)
-    assert window._close_choice(session) == QMessageBox.StandardButton.Cancel
+    assert window._close_choice(session) == expected
+    assert observed["labels"] == labels
     assert "normal.pdf" in observed["text"]
     assert observed["buttons"] == (QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                                     | QMessageBox.StandardButton.Cancel)

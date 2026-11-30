@@ -1,10 +1,38 @@
 """Opaque Qt chrome: widget input only, with system move/resize delegation."""
 
+import logging
+import sys
+
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QMenuBar, QStackedWidget, QTabWidget, QToolButton, QWidget
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QMenuBar, QStackedWidget, QTabWidget,
+                               QToolButton, QWidget)
 
-from .ui_chrome import COLORS, icon
+from .ui_chrome import CHROME, icon
+
+
+def _prefer_native_corners(window: QWidget) -> None:
+    if (sys.platform != "win32" or sys.getwindowsversion().build < 22000
+            or QApplication.platformName() != "windows"):
+        return
+    hwnd = window.internalWinId()
+    if not hwnd:
+        return
+
+    import ctypes
+    from ctypes import wintypes
+
+    # DWM decides when an opaque window can be rounded, including snapped
+    # and maximized states. The preference leaves Qt hit testing intact.
+    set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
+    set_attribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    set_attribute.restype = ctypes.c_long
+    corner_preference = 33  # DWMWA_WINDOW_CORNER_PREFERENCE
+    round_if_appropriate = ctypes.c_int(2)  # DWMWCP_ROUND
+    result = set_attribute(hwnd, corner_preference, ctypes.byref(round_if_appropriate),
+                           ctypes.sizeof(round_if_appropriate))
+    if result:
+        logging.getLogger(__name__).debug("DWM corner preference unavailable: %#x", result & 0xFFFFFFFF)
 
 
 class WindowChrome(QObject):
@@ -21,7 +49,7 @@ class WindowChrome(QObject):
                                         | Qt.WindowType.CustomizeWindowHint)
         window.setWindowFlags(flags | Qt.WindowType.FramelessWindowHint)
         palette = window.palette()
-        palette.setColor(QPalette.ColorRole.Window, QColor(COLORS.app))
+        palette.setColor(QPalette.ColorRole.Window, QColor(CHROME.background))
         window.setPalette(palette)
         window.setAutoFillBackground(True)
         window.setMouseTracking(True)
@@ -63,22 +91,23 @@ class WindowChrome(QObject):
             self._resize_handles[edges] = handle
         window.installEventFilter(self)
         self._sync_window_state()
+        _prefer_native_corners(window)
 
     def _button(self, glyph: str, name: str) -> QToolButton:
         button = QToolButton(self.controls)
         button.setObjectName("windowCaptionButton")
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        button.setIcon(icon(glyph))
+        button.setIcon(icon(glyph, color=CHROME.primary))
         button.setIconSize(QSize(20, 20))
         button.setFixedSize(40, self.menu.height())
-        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         button.setToolTip(name)
         button.setAccessibleName(name)
         return button
 
     def _sync_window_state(self) -> None:
         maximized = self.window.isMaximized()
-        self.maximize_button.setIcon(icon("restore" if maximized else "maximize"))
+        self.maximize_button.setIcon(icon("restore" if maximized else "maximize", color=CHROME.primary))
         name = "Ripristina" if maximized else "Ingrandisci"
         self.maximize_button.setToolTip(name)
         self.maximize_button.setAccessibleName(name)
@@ -138,6 +167,8 @@ class WindowChrome(QObject):
                 self._sync_window_state()
             elif kind == QEvent.Type.Resize:
                 self._layout_resize_handles()
+            elif kind == QEvent.Type.WinIdChange:
+                _prefer_native_corners(self.window)
         if ((watched is self.window or watched in self._resize_handles.values())
                 and kind == QEvent.Type.MouseButtonPress
                 and event.button() == Qt.MouseButton.LeftButton):

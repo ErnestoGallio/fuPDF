@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor, QImage
 
-from pdf_annotator.app.branding import ICON_PATH, apply_branding
+from pdf_annotator.app.branding import ICON_PATH, WORDMARK_PATH, apply_branding
 from pdf_annotator.app.canonical_fonts import _FILES, _FONT_DIR
 from pdf_annotator.services.review_contract.prompt_profiles import DEFAULT_PROMPT_PROFILE, PROMPT_PROFILES
 from pdf_annotator.worker.canonical_text_ap import _FONTS
@@ -93,7 +93,7 @@ def test_build_configuration_contains_no_developer_checkout_path():
         assert "C:/Users/" not in text and "C:\\Users\\" not in text
 
 
-def test_windows_bundle_includes_the_registered_review_prompt(monkeypatch):
+def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monkeypatch):
     spec = ROOT / "packaging/windows/fupdf.spec"
     monkeypatch.setenv("FUPDF_BUILD_MODE", "Windowed")
     config = runpy.run_path(str(spec), init_globals={
@@ -104,10 +104,12 @@ def test_windows_bundle_includes_the_registered_review_prompt(monkeypatch):
         "COLLECT": lambda *args, **kwargs: None,
     })
     prompt = PROMPT_PROFILES[DEFAULT_PROMPT_PROFILE].path
-    assert prompt.is_file()
-    assert (prompt, prompt.parent.relative_to(ROOT / "src")) in {
+    resources = {
         (Path(source), Path(destination)) for source, destination in config["a"].datas
     }
+    for asset in (prompt, WORDMARK_PATH):
+        assert asset.is_file()
+        assert (asset, asset.parent.relative_to(ROOT / "src")) in resources
 
 
 def test_system_crt_spec_excludes_only_known_dlls(monkeypatch):
