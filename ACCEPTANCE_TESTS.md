@@ -1800,3 +1800,53 @@ manual evidence is recorded.
   automated DPI configurations are recorded separately in the reports.
 - **Adobe Acrobat and InDesign on M32 derivative PDFs — NOT RUN.**
   The engine limits recorded in M32.1 and M32.2a still apply.
+
+## M33.3 — Schermata iniziale
+
+- **AT-M33.3-01 — Apertura e ritorno alla schermata iniziale.** Verificare
+  pulsante, Ctrl+O, trascinamento, annullamento, errori di apertura,
+  versione dalla configurazione e ritorno dopo la chiusura dell'ultima
+  scheda. **PASS** nei test mirati, con trascinamento Qt sintetico; **PASS**
+  per il collaudo manuale Windows confermato dall'utente. I dettagli e le
+  scale 100%, 125% e 150% sono in `M33_3_REPORT.md`.
+
+## M34.1 e M34.1a — Regressione della fixture
+
+- Suite completa comunicata dall'utente: **1701 passati, 1 fallito, 1 skip
+  storico previsto**. Il fallimento di AT-PERF-10 riguardava la fixture
+  del test sul polling, che non inizializzava `session.deriving`.
+- Dopo la correzione della sola fixture, verifica mirata **31 passati**.
+  La suite completa non è stata ripetuta. Vedere `M34_1_REPORT.md`.
+
+## M34.2 — Candidata v0.20.0 per Windows x64
+
+Riprendere AT-RC-01–04 sulla candidata effettivamente compilata. Usare
+PDF sintetici, una directory di lavoro esterna al checkout e un ambiente
+sanificato. Registrare in `M34_2_REPORT.md` gli esiti e le prove residue.
+
+- **AT-M34.2-01 — Integrità e risorse.** Verificare PE x64 Windowed,
+  FileVersion, ProductVersion, configurazione, font, licenze, grafica,
+  dipendenze, prompt, ZIP, inventario e assenza di materiale privato.
+- **AT-M34.2-02 — Avvio e isolamento.** Verificare schermata iniziale e
+  versione, apertura tramite interfaccia e argomento, rendering,
+  navigazione, worker, chiusura dell'ultima scheda e conferme in italiano.
+- **AT-M34.2-03 — Annotazioni e derivazione.** Creare, modificare,
+  salvare e riaprire un'annotazione nativa. Dividere ed estrarre pagine
+  annotate e verificare pagine, contenuto e annotazioni mantenute.
+- **AT-M34.2-04 — Revisione.** Selezionare entrambi i profili dall'EXE e
+  verificare i prompt nel bundle senza avviare job o richieste a pagamento.
+
+**Esito locale.** AT-M34.2-01, AT-M34.2-03 e AT-M34.2-04 PASS.
+AT-M34.2-02 PASS per avvio, due percorsi da argomento, rendering,
+navigazione, conferme di chiusura e sovrascrittura di fuPDF, worker e
+ritorno alla schermata iniziale.
+L'apertura da interfaccia è stata completata con il selettore Qt
+di ripiego. La conferma di sovrascrittura dei derivati è stata
+verificata con annullamento e hash invariati. Completamento delle
+azioni nei selettori nativi, drop da Esplora file, scrittura su
+destinazioni esistenti, Windows pulito e prove Adobe restano NOT RUN
+sulla candidata. Vedere `M34_2_REPORT.md`.
+
+**Collaudo manuale della candidata v0.20.0 — PASS**, confermato
+dall'utente. Windows 11 pulito e interoperabilità dei derivati con Adobe
+Acrobat Desktop e InDesign restano **NOT RUN**.

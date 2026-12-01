@@ -114,6 +114,26 @@ def test_windows_bundle_includes_the_registered_review_prompt_and_wordmark(monke
     assert (ROOT / "pyproject.toml", Path("pdf_annotator")) in resources
 
 
+def test_windows_bundle_excludes_application_install_metadata(monkeypatch):
+    spec = ROOT / "packaging/windows/fupdf.spec"
+    monkeypatch.setenv("FUPDF_BUILD_MODE", "Windowed")
+    project = ("pdf_annotator/pyproject.toml", "project", "DATA")
+    records = [
+        project,
+        (r"personal_pdf_annotator-0.20.0.dist-info\direct_url.json", "local", "DATA"),
+        ("personal_pdf_annotator-0.20.0.dist-info/METADATA", "metadata", "DATA"),
+    ]
+    config = runpy.run_path(str(spec), init_globals={
+        "SPECPATH": str(spec.parent),
+        "Analysis": lambda *args, **kwargs: SimpleNamespace(
+            datas=records, pure=[], binaries=[], scripts=[]),
+        "PYZ": lambda *args: None,
+        "EXE": lambda *args, **kwargs: None,
+        "COLLECT": lambda *args, **kwargs: None,
+    })
+    assert config["a"].datas == [project]
+
+
 def test_welcome_version_comes_from_source_and_portable_project(tmp_path, monkeypatch):
     project = ROOT / "pyproject.toml"
     assert branding.application_version() == tomllib.loads(

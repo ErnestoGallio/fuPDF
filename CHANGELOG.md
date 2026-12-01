@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.20.0 — Windows x64
+
+- Migliorata la localizzazione delle correzioni della revisione multimodale
+  in pagine con testo ripetuto, legature, colonne e riquadri.
+- Aggiunte divisione ed estrazione di pagine in PDF separati. I derivati
+  conservano le annotazioni native delle pagine incluse, anche se ancora
+  da salvare. I limiti delle strutture supportate sono descritti nel README.
+- Aggiornate la tipografia, la cornice della finestra e le icone delle
+  toolbar. Localizzate in italiano le conferme di chiusura.
+- Aggiunta una schermata iniziale che mostra la versione e apre i PDF
+  tramite trascinamento, pulsante o Ctrl+O.
+- Rimossa dal menu File l'esportazione del testo strutturato. Restano
+  disponibili la diagnostica interna e i due profili di revisione.
+
+[Note della release v0.20.0](RELEASE_NOTES_0_20_0.md)
+
 ## 0.19.0 — Windows x64
 
 ### Revisione con IA

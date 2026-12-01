@@ -4,12 +4,13 @@ La procedura riguarda fuPDF portabile con CPython 3.14.10 e CRT
 Microsoft di sistema. Gli otto archivi upstream verificati in M22.6e
 e i loro SHA-256 costituiscono la base dello staging.
 Il set v0.19.0 aggiunge gli archivi sorgente di fontTools 4.69.1 e pypdf
-7.2.0, verificati con gli SHA-256 pubblicati su PyPI.
+7.2.0, verificati con gli SHA-256 pubblicati su PyPI. La candidata
+v0.20.0 usa lo stesso set di dieci archivi upstream.
 
 Nel pacchetto di release, RELEASE-SOURCE.json identifica il commit,
 il tree e l'hash dell'archivio fuPDF da cui è stata eseguita la build.
 RELEASE-ASSETS.json, allegato nella stessa pagina, abbina per hash la
-ricevuta e i due ZIP. Per la candidata locale M30.1, BUILD-SOURCE.json
+ricevuta e i due ZIP. Per le candidate locali M30.1 e M34.2, BUILD-SOURCE.json
 registra il commit di base e l'hash dello snapshot effettivamente compilato,
 che comprende le modifiche di versione e packaging del working tree.
 RELEASE-ASSETS.json abbina la ricevuta locale ai due ZIP.

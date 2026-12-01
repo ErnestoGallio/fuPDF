@@ -1043,4 +1043,26 @@ Vedere AT-M33.1-01–02 e `M33_1_REPORT.md`.
 M33.2 completata. L’utente ha confermato il superamento del collaudo manuale
 delle undici icone. Vedere AT-M33.2-01 e `M33_2_REPORT.md`.
 
+M33.3 è consolidata nel commit `53563d1`. L'utente ha confermato il
+collaudo manuale Windows della schermata iniziale. I test di trascinamento
+con eventi sintetici e le tre scale Qt sono in `M33_3_REPORT.md`.
+
 ### M34 — Collaudo, packaging e release v0.20.0
+
+**M34.1/M34.1a.** Suite completa comunicata dall'utente: 1701 passati,
+1 fallito, 1 skip storico previsto. Il commit `6518413` corregge la sola
+fixture di polling. Sono passati 31 test mirati dopo la correzione. Vedere
+`M34_1_REPORT.md`.
+
+**M34.2.** Candidata Windows x64 portabile e Windowed, con la procedura
+M30.1 e CRT Microsoft di sistema. Target AT-M34.2-01–04. La suite
+completa resta quella registrata in M34.1. Percorso, hash e collaudi
+della candidata sono registrati in `M34_2_REPORT.md`.
+La build locale in `dist/windows/v0.20.0-rc/` ha superato la verifica
+del bundle e lo smoke test dell'EXE con la limitazione sui selettori
+nativi Windows descritta nel report. L'utente ha confermato il
+superamento del collaudo manuale della candidata.
+
+**M34.3.** Pubblicazione stabile v0.20.0 e aggiornamento dell'installazione
+locale autorizzati dall'utente. Riutilizzare il binario collaudato.
+Verificare il sorgente del tag, i download pubblici e il backup locale.

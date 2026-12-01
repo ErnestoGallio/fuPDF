@@ -1,6 +1,6 @@
 # Avvisi sulle licenze di terze parti
 
-Inventario della candidata portabile **fuPDF v0.19.0 per Windows x64**. Le versioni
+Inventario della candidata portabile **fuPDF v0.20.0 per Windows x64**. Le versioni
 derivano dai metadati dei pacchetti, dai binari e dalle risorse presenti nel
 candidato, con riscontro sui sorgenti versionati. Gli avvisi e i testi qui
 raccolti preparano la distribuzione pubblica. M22.7 ha prodotto ZIP binario
@@ -29,7 +29,7 @@ La revisione IA usa la libreria standard Python per HTTPS. Il bundle non
 contiene un SDK Python OpenAI. PySide6 Addons fa parte delle dipendenze del
 wheel PySide6, mentre il candidato contiene i moduli Qt elencati sopra.
 
-La v0.19.0 include fontTools 4.69.1 (MIT) e pypdf 7.2.0 (BSD-3-Clause) per
+La v0.20.0 include fontTools 4.69.1 (MIT) e pypdf 7.2.0 (BSD-3-Clause) per
 il recupero Unicode. I termini sono permissivi e
 compatibili con AGPLv3 con conservazione degli avvisi.
 [fontTools](LICENSES/fontTools-4.69.1.txt) ·

@@ -1,6 +1,6 @@
 # Privacy
 
-Questa informativa descrive il comportamento di fuPDF v0.19.0.
+Questa informativa descrive il comportamento di fuPDF v0.20.0.
 
 ## Lettura e annotazione locale
 
@@ -11,6 +11,10 @@ I commenti fanno parte del PDF salvato. Le annotazioni manuali possono
 conservare come autore il nome visualizzato o il nome di accesso di Windows.
 Verifica commenti e metadati prima di condividere un PDF. L'editor funziona
 offline e fuPDF non raccoglie telemetria.
+
+Divisione ed estrazione di pagine scrivono localmente PDF separati. Possono
+conservare le annotazioni correnti, comprese quelle ancora da salvare, e i
+metadati pertinenti del documento di origine.
 
 ## Revisione con IA
 

@@ -1,5 +1,6 @@
 # One configuration for both diagnostic console and windowed portable builds.
 import os
+import re
 import runpy
 from pathlib import Path
 
@@ -56,6 +57,13 @@ def needed_binary(entry):
     return True
 
 a.binaries = [entry for entry in a.binaries if needed_binary(entry)]
+# Frozen version lookup uses the packaged pyproject. Wheel metadata can
+# hold a direct_url.json pointing at the checkout used to install fuPDF.
+a.datas = [entry for entry in a.datas if not re.fullmatch(
+    r"personal_pdf_annotator-[^/]+\.dist-info",
+    entry[0].replace("\\", "/").partition("/")[0],
+    re.IGNORECASE,
+)]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],

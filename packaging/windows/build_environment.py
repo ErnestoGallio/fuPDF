@@ -205,10 +205,12 @@ def prepare_portable(bundle: Path, records: list[dict[str, str]], root: Path,
         assets / "fonts/SOURCE_SANS_3_LICENSE.md",
         assets / "branding/fupdf.ico",
         assets / "branding/fupdf.png",
+        assets / "branding/wordmark.png",
         Path("pdf_annotator/services/review_contract/prompt.txt"),
         Path("pdf_annotator/services/review_contract/textual_prompt.txt"),
     ):
         verify_asset(relative, root / "src" / relative)
+    verify_asset(Path("pdf_annotator/pyproject.toml"), root / "pyproject.toml")
     translation_dir = site / "PySide6/translations"
     for catalog in translation_dir.glob("*.qm"):
         if re.fullmatch(r"(?:qt_help|qtbase|qt)_[A-Za-z0-9_]+\.qm", catalog.name):

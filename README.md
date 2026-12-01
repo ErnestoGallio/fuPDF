@@ -14,8 +14,8 @@ annotazioni native, mantenendo il testo originale del PDF.
   la richiesta di correzione come commento.
 - Salva, Salva con nome, annulla e ripristina. La revisione con IA è facoltativa.
 - Divisione ed estrazione di pagine in PDF separati, comprese le annotazioni correnti.
-
-L'estrazione JSON del testo è riservata alla diagnostica interna.
+- Schermata iniziale con apertura tramite trascinamento, pulsante **Apri PDF…**
+  o scorciatoia Ctrl+O. La schermata ricompare quando chiudi l'ultima scheda.
 
 ## Windows e avvio portabile
 
@@ -28,14 +28,16 @@ La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qu
 1. Estrai tutto l'archivio ZIP in una cartella locale.
 2. Mantieni insieme `fuPDF.exe` e l'intera cartella `_internal`, con tutti i file
    estratti e la struttura originale.
-3. Avvia `fuPDF.exe` dalla cartella estratta e usa **File → Apri**.
+3. Avvia `fuPDF.exe` dalla cartella estratta. Trascina un PDF sulla schermata
+   iniziale o usa **File → Apri**. Puoi anche passare il percorso del PDF
+   come argomento a `fuPDF.exe`.
 
-La v0.19.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
+La v0.20.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
 
 ## Dividi ed estrai pagine
 
-Nel codice sorgente da M32, apri un PDF e scegli **File → Dividi ed estrai
+Apri un PDF e scegli **File → Dividi ed estrai
 pagine…**. Usa i numeri fisici a partire da 1. Le eventuali etichette
 logiche del PDF compaiono sotto il numero fisico.
 
@@ -53,12 +55,15 @@ confermate e ancora da salvare. La sostituzione di un file esistente
 richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
 e aprire la cartella di destinazione dal riepilogo.
 
-Moduli con campi o widget e firme digitali bloccano l’operazione. La
-selezione parziale può essere rifiutata per struttura di accessibilità,
-allegati a livello di documento o altre strutture PDF complesse. Un
-dizionario AcroForm vuoto con sole risorse predefinite può essere conservato.
-La pubblicazione è atomica per singolo file. Il collaudo Adobe Acrobat e
-InDesign dei PDF derivati M32 è **NOT RUN**. [Limiti del motore](M32_1_REPORT.md) · [Eccezione AcroForm](M32_2A_REPORT.md)
+I link interni alle pagine escluse vengono rimossi. La selezione parziale
+può essere rifiutata per strutture di accessibilità, allegati a livello di
+documento, azioni complesse o relazioni fra annotazioni che attraversano la
+selezione. Moduli con campi o widget e firme digitali bloccano l'operazione.
+Un dizionario AcroForm vuoto con sole risorse predefinite può essere
+conservato. La pubblicazione è atomica per singolo file. Un'interruzione
+durante la pubblicazione di un gruppo può lasciare risultati parziali.
+Il collaudo dei PDF derivati in Adobe Acrobat e InDesign resta da eseguire.
+[Limiti del motore](M32_1_REPORT.md) · [Eccezione AcroForm](M32_2A_REPORT.md)
 
 ## Revisione con IA
 
@@ -73,7 +78,8 @@ estratto in JSON, comprese le note pertinenti, e conserva localmente PDF e
 geometrie. Entrambi i profili inviano il contesto editoriale che inserisci e
 possono applicare le proposte utilizzabili come annotazioni native. Salvi le
 modifiche con i normali comandi. Lettura e annotazione manuale funzionano offline.
-[Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
+[Informativa sulla privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) ·
+[Note della release v0.20.0](RELEASE_NOTES_0_20_0.md)
 
 ## Interoperabilità PDF
 
