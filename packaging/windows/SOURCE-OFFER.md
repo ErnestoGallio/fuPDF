@@ -43,7 +43,7 @@ build_scripts. Non sono state applicate modifiche locali alle librerie.
 Non è conclusa la valutazione della sufficienza del set rispetto a eventuali
 modifiche o script ulteriori necessari ai binari upstream. Non è stata
 identificata una patch concreta assente. Vedere la
-[matrice M22.8](https://github.com/ErnestoGallio/fuPDF/blob/main/tests/manual/windows_redistribution.md#verifica-m228-degli-obblighi-effettivi).
+[matrice M22.8](https://github.com/Juan-DeDiosMartinez/fuPDF/blob/main/tests/manual/windows_redistribution.md#verifica-m228-degli-obblighi-effettivi).
 Non sono richiesti di per sé SBOM, log originali, tutte le opzioni storiche
 o binari riproducibili byte per byte. Restano invece necessari i file e
 gli script che il §1 include effettivamente nel sorgente corrispondente.

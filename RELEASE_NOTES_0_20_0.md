@@ -32,4 +32,4 @@ utente di esportazione del testo strutturato è stata rimossa.
 
 Estrai tutto lo ZIP e mantieni `_internal` accanto a `fuPDF.exe`. La
 release portabile è priva di firma digitale e usa il Microsoft Visual C++
-Redistributable x64 v14 di sistema. [Istruzioni di avvio](https://github.com/ErnestoGallio/fuPDF/blob/v0.20.0/README.md#windows-e-avvio-portabile)
+Redistributable x64 v14 di sistema. [Istruzioni di avvio](https://github.com/Juan-DeDiosMartinez/fuPDF/blob/v0.20.0/README.md#windows-e-avvio-portabile)

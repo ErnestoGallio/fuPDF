@@ -8,7 +8,7 @@ della candidata Windows x64 di M30.1.
 - Commit di release su main `9ceb9195b4e0f7dad505054b910df22bb16e6929`.
 - Tag annotato `v0.19.0`, oggetto Git `273e001f08c38f0f9e98ded09115f434d4a0dd6a`.
 - Release stabile pubblica confermata come più recente tramite l'API GitHub.
-  [fuPDF v0.19.0](https://github.com/ErnestoGallio/fuPDF/releases/tag/v0.19.0)
+  [fuPDF v0.19.0](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.19.0)
 - Il branch di sviluppo è stato consolidato e pubblicato allo stesso commit.
   Main è avanzato in fast-forward dal commit `1518c9d`, preservando i commit
   delle milestone. Questo report e la chiusura della roadmap fanno parte di

@@ -20,6 +20,10 @@ dependencies = ["PySide6==6.11.2", "PyMuPDF==1.28.2", "fonttools==4.69.1", "pypd
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
 
+[project.urls]
+Repository = "https://github.com/Juan-DeDiosMartinez/fuPDF"
+Releases = "https://github.com/Juan-DeDiosMartinez/fuPDF/releases"
+
 [project.scripts]
 pdf-annotator = "pdf_annotator.main:main"
 

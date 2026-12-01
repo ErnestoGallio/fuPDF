@@ -1078,3 +1078,10 @@ transazione sullo snapshot e segnala le trasformazioni non verificabili.
 Collaudo manuale superato, come confermato dall’utente in M35.2.
 Le prove separate in Adobe Acrobat e InDesign restano NOT RUN.
 Vedere `M35_1_REPORT.md`.
+
+### M35.2 — Consolidamento e riferimenti GitHub
+
+Aggiornati i riferimenti operativi e `origin` a
+`Juan-DeDiosMartinez/fuPDF`. Corpus privato disponibile e isolamento
+del runner verificato. L’utente ha confermato il superamento della suite
+completa eseguita in modalità strict. Vedere `M35_2_REPORT.md`.

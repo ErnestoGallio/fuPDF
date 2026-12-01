@@ -50,7 +50,7 @@ e le attribuzioni delle dipendenze accompagnano la distribuzione.
 GitHub espone la v0.20.0 come ultima release stabile, con draft e
 prerelease disattivati. Per ciascun asset, il download anonimo ha
 restituito il numero di byte e lo SHA-256 indicati in tabella.
-[Release GitHub v0.20.0](https://github.com/ErnestoGallio/fuPDF/releases/tag/v0.20.0)
+[Release GitHub v0.20.0](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.0)
 
 ## Installazione stabile
 

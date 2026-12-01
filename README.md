@@ -35,6 +35,8 @@ La qualifica documenta le configurazioni provate e i limiti delle prove DPI. [Qu
 La v0.20.0 portabile è **priva di firma digitale**. Su Windows 11, Smart App
 Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazione Microsoft su Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview)
 
+[Scarica fuPDF v0.20.0 per Windows x64](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/download/v0.20.0/fuPDF-0.20.0-windows-x64.zip) · [Release e sorgenti](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.0)
+
 ## Dividi ed estrai pagine
 
 Apri un PDF e scegli **File → Dividi ed estrai
@@ -144,7 +146,8 @@ I componenti di terze parti mantengono i propri termini.
 [Testo della licenza](LICENSE) · [Avvisi e sorgenti delle
 dipendenze](THIRD_PARTY_NOTICES.md)
 
-Per bug e richieste di modifica, usa le issue del futuro repository pubblico
+Per bug e richieste di modifica, usa le issue del repository pubblico
 con esempi sintetici. Per le vulnerabilità è previsto il canale riservato.
+[Issue GitHub](https://github.com/Juan-DeDiosMartinez/fuPDF/issues) ·
 [Contributi](CONTRIBUTING.md) · [Segnalazioni di sicurezza](SECURITY.md) ·
 [Roadmap](ROADMAP.md) · [Note storiche di sviluppo](DEVELOPMENT_HISTORY.md)

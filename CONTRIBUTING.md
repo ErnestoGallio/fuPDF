@@ -2,10 +2,10 @@
 
 ## Segnalare un problema
 
-Usa le issue del repository pubblico quando sarà disponibile. Indica la
+Usa le issue del repository pubblico. Indica la
 versione di fuPDF, il sistema Windows, i passi per riprodurre il problema,
 il risultato atteso e quello osservato. Per problemi grafici può essere utile
-indicare la scala dello schermo e il layout del documento.
+indicare la scala dello schermo e il layout del documento. [Issue GitHub](https://github.com/Juan-DeDiosMartinez/fuPDF/issues)
 
 Usa un PDF sintetico e controlla testo, annotazioni, metadati, allegati e
 screenshot prima di pubblicarli. Invia solo le righe di log pertinenti,
@@ -19,7 +19,7 @@ da issue, pull request e commit. Per una vulnerabilità usa il
 1. Leggi [specifica](PROJECT_SPEC.md), [architettura](ARCHITECTURE.md),
    [test di accettazione](ACCEPTANCE_TESTS.md), [roadmap](ROADMAP.md) e
    [istruzioni del repository](AGENTS.md).
-2. Configura Python 3.11 x64 e l'ambiente virtuale come descritto nella
+2. Configura CPython 3.14.10 x64 e l'ambiente virtuale come descritto nella
    [guida da sorgente](README.md#avvio-da-sorgente), poi installa i test.
 3. Mantieni la modifica focalizzata. Scegli una fixture sintetica per
    riprodurre il caso e aggiungi o aggiorna i test pertinenti.

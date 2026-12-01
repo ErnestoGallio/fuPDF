@@ -68,9 +68,9 @@ delle modifiche nei termini della LGPLv3.
 La sostituzione è già stata collaudata in M22.6e con il gruppo ufficiale
 Qt/PySide6/Shiboken 6.11.3: avvio, worker, Save As e riapertura senza
 ricompilare l'EXE. La candidata mantiene 6.11.2.
-[Dettagli della prova](https://github.com/ErnestoGallio/fuPDF/blob/main/tests/manual/windows_redistribution.md#ripetere-il-collaudo-qt).
+[Dettagli della prova](https://github.com/Juan-DeDiosMartinez/fuPDF/blob/main/tests/manual/windows_redistribution.md#ripetere-il-collaudo-qt).
 
-Per la futura distribuzione pubblica consulta gli asset della stessa release:
-i sorgenti corrispondenti e la procedura sono disponibili accanto allo
+Consulta gli asset della [release pubblicata](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/latest).
+I sorgenti corrispondenti e la procedura sono disponibili accanto allo
 ZIP, senza sovrapprezzo. Consulta `SOURCE-OFFER.md` nel pacchetto
 sorgenti e le note della release per firma e sistemi collaudati.

@@ -1820,6 +1820,9 @@ manual evidence is recorded.
 - **Manual M35.1 acceptance — PASS, user-confirmed.** The Adobe Acrobat
   and InDesign gates for derived PDFs remain NOT RUN. See
   [M35.1 report](M35_1_REPORT.md).
+- **Suite completa in modalità strict — PASS**, confermata dall’utente
+  prima della candidata v0.20.1. Conteggi e durata non sono stati comunicati.
+  Vedere [M35.2](M35_2_REPORT.md).
 
 ## M33.3 — Schermata iniziale
 

@@ -11,7 +11,7 @@ Il titolare riferisce PASS su Windows 11 pulito per avvio, prerequisito
 Visual C++ x64 ufficiale, rendering, annotazioni, salvataggio, riapertura
 e finestra Revisione con IA. La versione installata del runtime in quella
 prova non è stata comunicata. Gli ZIP M22.7 restano immutati.
-La [matrice M22.8](https://github.com/ErnestoGallio/fuPDF/blob/main/tests/manual/windows_redistribution.md#verifica-m228-degli-obblighi-effettivi)
+La [matrice M22.8](https://github.com/Juan-DeDiosMartinez/fuPDF/blob/main/tests/manual/windows_redistribution.md#verifica-m228-degli-obblighi-effettivi)
 distingue obblighi soddisfatti e dubbi residui, senza imporre prove forensi
 non richieste dalle licenze.
 
