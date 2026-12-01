@@ -1068,3 +1068,13 @@ Lo ZIP binario coincide con la candidata collaudata. Verificati i download
 pubblici e la corrispondenza del sorgente del tag. L'installazione stabile
 locale è aggiornata, con backup v0.19.0 verificato. Vedere
 `M34_3_REPORT.md`.
+
+### M35.1 — Politica permissiva di divisione ed estrazione PDF
+
+Aggiorna DERIVE-01 e l’avviso di DERIVE-02 con AT-DERIVE-12–14 e le
+regressioni M32. Privilegia pagine, risorse di stampa e annotazioni
+native. Proietta o rimuove le strutture accessorie. Conserva la
+transazione sullo snapshot e segnala le trasformazioni non verificabili.
+Collaudo manuale superato, come confermato dall’utente in M35.2.
+Le prove separate in Adobe Acrobat e InDesign restano NOT RUN.
+Vedere `M35_1_REPORT.md`.

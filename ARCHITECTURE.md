@@ -1545,7 +1545,7 @@ sessions and other writes using the file identity service.
 
 The owner serializes a single private snapshot and verifies its graph against
 the live revision. For each candidate it opens a disposable instance, selects
-pages in source order, checks or restores page labels and catalog metadata,
+pages in source order, projects navigation and accessory structures,
 writes a sibling candidate and closes the instance. It reopens only that
 candidate for validation, still on the owning thread. Safe-save structural
 and page checks are reused for the projected graph. The graph includes native
@@ -1553,6 +1553,17 @@ annotation objects, relationships, decoded appearance and page resource
 streams. Page/xref and navigation checks reject dangling destinations and
 references to excluded pages. Garbage collection removes unreachable objects
 without renumbering retained ones. No change is applied to the live session.
+
+M35.1 projects optional catalog roots independently of the dependency graph
+for page content, annotations, print properties and optional content. A
+proprietary catalog entry may be dropped while any shared object required by
+a retained page stays in its native graph. Unprovable dependencies inside
+required content abort derivation. The worker may convert selected widget
+appearance streams to static content on the snapshot copy. It compares
+original content streams, native annotation dictionaries and bounded
+renderings before and after the conversion and after reopening. Signatures
+and certification objects are excluded. Application diagnostics record
+structure categories and actions without PDF content or paths.
 
 The IPC thread can send `CANCEL_DERIVATION` for the same request while it waits
 for the reply. The worker checks for it between steps and immediately before

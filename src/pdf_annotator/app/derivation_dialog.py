@@ -161,6 +161,13 @@ class DerivationDialog(QDialog):
         self.intervals.setMaximumHeight(82)
         self.intervals.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.intervals)
+        policy_notice = QLabel(
+            "Le pagine e le annotazioni vengono conservate. Alcune informazioni accessorie "
+            "del documento, come metadati, segnalibri e firme digitali, potrebbero non essere mantenute.",
+            wordWrap=True,
+        )
+        policy_notice.setObjectName("derivationPolicyNotice")
+        layout.addWidget(policy_notice)
         self.extract.toggled.connect(self._switch_mode)
         self.stack.addWidget(self.config)
 

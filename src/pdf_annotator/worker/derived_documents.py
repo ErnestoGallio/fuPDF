@@ -9,7 +9,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Callable
 
 from ..util.paths import FileIdentity, SaveTarget, identify_file, identify_save_target
-from .derived_structure import UnsupportedStructure, write_validated_derivative
+from .derived_structure import DerivativeValidationError, UnsupportedStructure, write_validated_derivative
 from .review_snapshot import write_snapshot
 from .save_service import _sync, _temporary
 from .save_validation import semantic_digest
@@ -201,6 +201,8 @@ def derive_documents(doc: "pymupdf.Document", source: FileIdentity, revision: in
             issue = exc
         elif isinstance(exc, UnsupportedStructure):
             issue = DeriveError("DERIVE_UNSUPPORTED", str(exc))
+        elif isinstance(exc, DerivativeValidationError):
+            issue = DeriveError("DERIVE_FAILED", str(exc))
         elif isinstance(exc, (FileExistsError, FileNotFoundError)):
             issue = DeriveError("DERIVE_CONFLICT", "Origine o destinazione cambiata, non valida o in uso.")
         elif isinstance(exc, PermissionError):

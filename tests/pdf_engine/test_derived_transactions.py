@@ -161,51 +161,82 @@ def test_empty_acroform_preserves_default_resources_in_split_and_extract(source,
                 assert page.load_annot(note_xref).info["content"] == "Editorial note"
 
 
-@pytest.mark.parametrize("feature", ["xfa", "orphan_widget"])
 @pytest.mark.parametrize("indices", [[1], [0, 1, 2, 3]])
-def test_empty_fields_do_not_admit_extended_forms_or_orphan_widgets(source, tmp_path, feature, indices):
+def test_xfa_without_provable_appearance_remains_unsupported(source, tmp_path, indices):
     with pymupdf.open(source) as doc:
-        if feature == "orphan_widget":
-            widget = pymupdf.Widget()
-            widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
-            widget.field_name = "Field"
-            widget.rect = pymupdf.Rect(30, 40, 150, 70)
-            doc[0].add_widget(widget)
-        entries = "/XFA []" if feature == "xfa" else ""
-        doc.xref_set_key(doc.pdf_catalog(), "AcroForm", f"<< /Fields [] {entries} >>")
+        doc.xref_set_key(doc.pdf_catalog(), "AcroForm", "<< /Fields [] /XFA [(template) 1 0 R] >>")
         doc.saveIncr()
     output = tmp_path / "out.pdf"
-    with pytest.raises(derived.DeriveError) as failed:
+    with pytest.raises(derived.DeriveError, match="/XFA") as failed:
         generate(source, options(output, indices=indices, mode="extract"))
     assert failed.value.code == "DERIVE_UNSUPPORTED"
-    assert ("/XFA" if feature == "xfa" else "/Widget") in str(failed.value)
     assert not output.exists()
 
 
-@pytest.mark.parametrize("feature", ["attachment", "form", "signature", "cross-page relation"])
-def test_unsupported_features_leave_no_candidate(source, tmp_path, feature):
+@pytest.mark.parametrize("indices", [[1], [0, 1, 2, 3]])
+def test_orphan_widget_with_static_appearance(source, tmp_path, indices):
     with pymupdf.open(source) as doc:
-        if feature == "attachment":
-            doc.embfile_add("example", b"Embedded attachment")
-        elif feature in ("form", "signature"):
-            widget = pymupdf.Widget()
-            widget.field_type = (pymupdf.PDF_WIDGET_TYPE_TEXT if feature == "form"
-                                 else pymupdf.PDF_WIDGET_TYPE_SIGNATURE)
-            widget.field_name = "Field"
-            widget.rect = pymupdf.Rect(30, 40, 150, 70)
-            doc[0].add_widget(widget)
-        else:
-            parent = doc[0].add_text_annot((45, 55), "Parent").xref
-            reply = doc[2].add_text_annot((45, 55), "Reply").xref
-            doc.xref_set_key(reply, "IRT", f"{parent} 0 R")
-            doc.xref_set_key(reply, "RT", "/R")
+        page = doc[1]
+        widget = pymupdf.Widget()
+        widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+        widget.field_name = "Field"
+        widget.field_value = "Value"
+        widget.rect = pymupdf.Rect(30, 40, 150, 70)
+        page.add_widget(widget)
+        doc.xref_set_key(doc.pdf_catalog(), "AcroForm", "<< /Fields [] >>")
         doc.saveIncr()
     output = tmp_path / "out.pdf"
-    with pytest.raises(derived.DeriveError) as failed:
-        generate(source, options(output, indices=[0], mode="extract"))
-    assert failed.value.code == "DERIVE_UNSUPPORTED"
-    assert set(tmp_path.iterdir()) == {source}
-    if feature == "attachment":
-        assert generate(source, options(output, indices=[0, 1, 2, 3], mode="extract"))["page_counts"] == [4]
+    assert generate(source, options(output, indices=indices, mode="extract"))["page_counts"] == [len(indices)]
+    with pymupdf.open(source) as before, pymupdf.open(output) as after:
+        page = after[indices.index(1)]
+        assert "Value" in page.get_text()
+        assert page.get_pixmap().samples == before[1].get_pixmap().samples
+        assert list(page.widgets()) == []
+        assert not after.is_form_pdf
+
+
+def test_document_attachment_removed_only_from_partial_derivative(source, tmp_path):
+    with pymupdf.open(source) as doc:
+        doc.embfile_add("example", b"Embedded attachment")
+        doc.saveIncr()
+    partial, full = tmp_path / "partial.pdf", tmp_path / "full.pdf"
+    assert generate(source, options(partial, indices=[0, 2], mode="extract"))["page_counts"] == [2]
+    assert generate(source, options(full, indices=[0, 1, 2, 3], mode="extract"))["page_counts"] == [4]
+    with pymupdf.open(partial) as doc:
+        assert doc.embfile_count() == 0
+        assert b"Embedded attachment" not in partial.read_bytes()
+    with pymupdf.open(full) as doc:
+        assert doc.embfile_get("example") == b"Embedded attachment"
+
+
+@pytest.mark.parametrize("relation", ["reply", "group", "motivation"])
+def test_cross_page_relationship_adaptation(source, tmp_path, relation):
+    with pymupdf.open(source) as doc:
+        page = doc[0]
+        parent = page.add_text_annot((45, 55), "Parent").xref
+        page = doc[2]
+        annot = page.add_text_annot((45, 55), "Reply")
+        if relation == "motivation":
+            annot.set_info(subject="Motivazione")
+        reply = annot.xref
+        doc.xref_set_key(reply, "IRT", f"{parent} 0 R")
+        doc.xref_set_key(reply, "RT", "/Group" if relation == "group" else "/R")
+        doc.saveIncr()
+    output = tmp_path / "out.pdf"
+    if relation != "reply":
+        with pytest.raises(derived.DeriveError, match="separerebbe") as failed:
+            generate(source, options(output, indices=[2], mode="extract"))
+        assert failed.value.code == "DERIVE_UNSUPPORTED"
+        assert not output.exists()
+    else:
+        generate(source, options(output, indices=[2], mode="extract"))
         with pymupdf.open(output) as doc:
-            assert doc.embfile_get("example") == b"Embedded attachment"
+            page = doc[0]
+            assert page.load_annot(reply).info["content"] == "Reply"
+            assert page.load_annot(reply).has_popup
+            assert doc.xref_get_key(reply, "IRT")[0] == "null"
+            assert doc.xref_get_key(reply, "RT")[0] == "null"
+    both = tmp_path / "both.pdf"
+    generate(source, options(both, indices=[0, 2], mode="extract"))
+    with pymupdf.open(both) as doc:
+        assert doc.xref_get_key(reply, "IRT") == ("xref", f"{parent} 0 R")

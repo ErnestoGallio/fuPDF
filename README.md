@@ -55,15 +55,22 @@ confermate e ancora da salvare. La sostituzione di un file esistente
 richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
 e aprire la cartella di destinazione dal riepilogo.
 
-I link interni alle pagine escluse vengono rimossi. La selezione parziale
-può essere rifiutata per strutture di accessibilità, allegati a livello di
-documento, azioni complesse o relazioni fra annotazioni che attraversano la
-selezione. Moduli con campi o widget e firme digitali bloccano l'operazione.
-Un dizionario AcroForm vuoto con sole risorse predefinite può essere
-conservato. La pubblicazione è atomica per singolo file. Un'interruzione
-durante la pubblicazione di un gruppo può lasciare risultati parziali.
+Nel codice di sviluppo con M35.1, fuPDF mantiene testo selezionabile,
+grafica, livelli, risorse di stampa e annotazioni native sulle pagine
+incluse. Alcune informazioni accessorie possono andare perse, tra cui
+metadati, dati Enfocus, tag di accessibilità, segnalibri e allegati di
+documento. I link verso pagine escluse vengono rimossi o disattivati.
+I PDF derivati sono privi della firma e della certificazione del sorgente.
+I campi di modulo con resa verificabile possono diventare contenuto statico
+mantenendo aspetto e valore visibile.
+
+fuPDF rifiuta i PDF protetti in apertura. La divisione o l'estrazione può
+fermarsi per un modulo dinamico XFA, una firma visibile, una resa dei campi
+ambigua o una selezione che separa una correzione dalla sua motivazione.
+La pubblicazione è atomica per singolo file. Un'interruzione durante la
+pubblicazione di un gruppo può lasciare risultati parziali.
 Il collaudo dei PDF derivati in Adobe Acrobat e InDesign resta da eseguire.
-[Limiti del motore](M32_1_REPORT.md) · [Eccezione AcroForm](M32_2A_REPORT.md)
+[Politica e limiti M35.1](M35_1_REPORT.md) · [Comportamento della v0.20.0 pubblicata](RELEASE_NOTES_0_20_0.md#compatibilità-e-limiti)
 
 ## Revisione con IA
 

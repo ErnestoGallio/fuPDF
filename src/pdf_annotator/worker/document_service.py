@@ -107,6 +107,9 @@ def page_geometry(doc: Any, payload: dict) -> GeometryBatch:
 
 
 def document_worker_main(conn: Any, document_id: str, source: DocumentSource) -> None:
+    from ..util.logging import configure_logging
+
+    configure_logging()
     run_document_worker(conn, document_id, source)
 
 

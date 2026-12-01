@@ -586,14 +586,23 @@ ends the preceding output, and all source pages appear exactly once. For UI
 ordinals, pass page number minus one. Printed page labels are independent.
 
 Both operations capture the confirmed live revision, including unsaved
-changes, and preserve native page content, geometry and annotation objects.
-Keep links to retained pages, remove links to excluded pages and preserve
-external links. Retain pertinent bookmarks and their ancestors. A retained
-ancestor whose destination is excluded becomes a non-navigating heading.
-Preserve page labels and document metadata. Reject unsupported structures
-that prevent proving preservation.
-An empty AcroForm with only default appearance or resources may be retained
-if it has no fields or widget annotations and passes the same graph checks.
+changes. M35.1 requires preserving native page content and text extraction,
+page boxes and rotation, fonts, print and color resources, optional-content
+configuration, and native annotation appearance and editorial meaning.
+Keep ordinary valid links, pertinent bookmarks, page labels and metadata
+when their dependencies permit. A retained ancestor whose destination is
+excluded becomes a non-navigating heading. Keep standalone replies if
+detaching them preserves their meaning. Reject a selection that would
+separate a correction from a group member or its motivation.
+
+Accessory document data may be removed, including proprietary preflight
+data, accessibility structure, invalid navigation, actions, attachments and
+metadata. A derivative carries no digital signature or certification of the
+source. Preserve the verified visual representation of retained form
+widgets, with static page content where needed. An empty AcroForm may be
+retained with its default appearance and resources. Preserve access and
+encryption checks. Reject an operation if a safe projection cannot preserve
+the selected content or would retain objects belonging to excluded pages.
 
 Require distinct destinations that cannot overwrite the source. Existing
 destinations require explicit authorization bound to their known identities.
@@ -620,6 +629,8 @@ barrier. On success, offer to open the destination folder.
 Show failures above the page selection and keep the user's selection and
 chosen destination available for retry. In the thumbnail grid, a standard
 wheel notch scrolls 60 logical pixels. Use touchpad pixel deltas as delivered.
+The selection dialog shows this notice.
+«Le pagine e le annotazioni vengono conservate. Alcune informazioni accessorie del documento, come metadati, segnalibri e firme digitali, potrebbero non essere mantenute.»
 
 Requirement IDs are stable and are referenced by `ACCEPTANCE_TESTS.md`.
 

@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from pdf_annotator.app.derivation_selection import PageSelection
 from pdf_annotator.app.main_window import MainWindow
@@ -236,7 +236,7 @@ def test_confirmation_cancel_write_conflicts_and_release(window, tmp_path, pdf_f
     assert len(read(target)["pages"]) == 1
 
 
-def test_historical_selection_and_unsupported_structure(window, tmp_path):
+def test_historical_selection_and_tagged_pdf(window, tmp_path):
     session = opened(window, make(tmp_path / "Accessibile.pdf", 4, "tagged"))
     dialog = open_derivation(window)
     click(dialog.extract)
@@ -250,27 +250,18 @@ def test_historical_selection_and_unsupported_structure(window, tmp_path):
     wait_until(lambda: dialog.choice is None and dialog.phase == "configure")
     assert "cambiato" in dialog.message.text() and not output.exists()
     assert dialog.notice_heading.isVisible()
-    choose_destination(dialog, output)
-    click(dialog.primary)
-    wait_until(lambda: dialog.phase == "configure")
-    assert "struttura di accessibilità" in dialog.message.text() and not output.exists()
-    assert dialog.message.isVisible() and dialog.notice_heading.isVisible()
     assert dialog.notice.geometry().bottom() < dialog.stack.geometry().top()
     assert dialog.mode == "extract" and dialog.field.text() == "1"
     assert dialog.selection.indices == (0,) and dialog.primary.isEnabled()
-    screenshot = os.environ.get("FUPDF_M32_ERROR_SCREENSHOTS")
-    if screenshot:
-        wait_until(lambda: all(dialog.grid.preview.cache.get(dialog.grid.preview.key(i), record=False)
-                              for i in dialog.grid.visible_pages()))
-        assert dialog.grab().save(str(Path(screenshot) / f"errore-{dialog.devicePixelRatioF() * 100:.0f}.png"))
-    dialog.field.setText("1–4")
-    click(dialog.primary)
-    assert Path(dialog.choice.selectedFiles()[0]) == output
-    dialog.choice.accept()
-    wait_until(lambda: dialog.phase == "review")
+    warning = dialog.findChild(QLabel, "derivationPolicyNotice")
+    assert warning.isVisible() and warning.text() == (
+        "Le pagine e le annotazioni vengono conservate. Alcune informazioni accessorie "
+        "del documento, come metadati, segnalibri e firme digitali, potrebbero non essere mantenute."
+    )
+    choose_destination(dialog, output)
     click(dialog.primary)
     wait_until(lambda: dialog.phase == "done")
-    assert len(read(output)["pages"]) == 4
+    assert len(read(output)["pages"]) == 1
 
 
 def test_thumbnail_wheel_uses_logical_pixels_and_native_touchpad_deltas(window, tmp_path, pdf_fixture_copy):

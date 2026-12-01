@@ -1781,8 +1781,9 @@ manual evidence is recorded.
 
 - **AT-DERIVE-09 — Empty form dictionary.** Split and extract the local
   editorial PDF with an empty /AcroForm. Preserve the dictionary, default
-  appearance, resources and annotations. In a synthetic fixture, confirm
-  that unsupported form entries and orphan widgets still block derivation.
+  appearance, resources and annotations. Under M35.1, a widget outside
+  /Fields may be converted when its visual appearance can be verified.
+  Reject an XFA form with content the engine cannot verify.
 - **AT-DERIVE-10 — Error visibility and retry.** Verify a visible alert,
   retained selection and destination, retry, and no success report for
   unsupported structures, write or validation errors and destination
@@ -1799,7 +1800,26 @@ manual evidence is recorded.
   The user confirmed split, extract and thumbnail scrolling. The two
   automated DPI configurations are recorded separately in the reports.
 - **Adobe Acrobat and InDesign on M32 derivative PDFs — NOT RUN.**
-  The engine limits recorded in M32.1 and M32.2a still apply.
+  The M32.1 and M32.2a reports record the policy before M35.1.
+
+## M35.1 — Permissive PDF derivation
+
+- **AT-DERIVE-12 — Accessory structures.** Split and extract nonconsecutive
+  pages from real Enfocus and tagged PDFs and a combined synthetic fixture.
+  Verify that accessory references to excluded page content are removed,
+  while shared page resources, print profiles and optional-content
+  configurations survive. Compare native text, geometry and rendering.
+- **AT-DERIVE-13 — Forms, signatures and native relationships.** Verify
+  static field values and appearance, removal of certification, native
+  annotations and their rationales, and safe detachment of ordinary
+  replies. Reject unsafe widget conversion, broken editorial groups,
+  mismatched candidates and excluded references in required content.
+- **AT-DERIVE-14 — Desktop notice and diagnostic.** Verify the notice in
+  the page selection dialog and exercise the real worker transaction.
+  Diagnostics record structure categories and actions without page text.
+- **Manual M35.1 acceptance — PASS, user-confirmed.** The Adobe Acrobat
+  and InDesign gates for derived PDFs remain NOT RUN. See
+  [M35.1 report](M35_1_REPORT.md).
 
 ## M33.3 — Schermata iniziale
 
