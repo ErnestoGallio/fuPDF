@@ -1850,3 +1850,12 @@ sulla candidata. Vedere `M34_2_REPORT.md`.
 **Collaudo manuale della candidata v0.20.0 — PASS**, confermato
 dall'utente. Windows 11 pulito e interoperabilità dei derivati con Adobe
 Acrobat Desktop e InDesign restano **NOT RUN**.
+
+## M34.3 — Pubblicazione stabile e installazione
+
+- **Integrità e pubblicazione — PASS.** ZIP binario identico a M34.2,
+  equivalenza dei sorgenti salvo documentazione, tag definitivo, quattro
+  download pubblici con SHA-256 verificati e v0.20.0 come ultima release stabile.
+- **Installazione Windows locale — PASS.** Verificati backup v0.19.0,
+  avvio, versione visibile, collegamento, apertura da Esplora file e
+  associazione PDF predefinita preservata. Vedere `M34_3_REPORT.md`.

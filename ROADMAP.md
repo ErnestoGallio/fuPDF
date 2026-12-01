@@ -1063,6 +1063,8 @@ del bundle e lo smoke test dell'EXE con la limitazione sui selettori
 nativi Windows descritta nel report. L'utente ha confermato il
 superamento del collaudo manuale della candidata.
 
-**M34.3.** Pubblicazione stabile v0.20.0 e aggiornamento dell'installazione
-locale autorizzati dall'utente. Riutilizzare il binario collaudato.
-Verificare il sorgente del tag, i download pubblici e il backup locale.
+**M34.3 completata.** GitHub espone v0.20.0 come ultima release stabile.
+Lo ZIP binario coincide con la candidata collaudata. Verificati i download
+pubblici e la corrispondenza del sorgente del tag. L'installazione stabile
+locale è aggiornata, con backup v0.19.0 verificato. Vedere
+`M34_3_REPORT.md`.
