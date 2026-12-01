@@ -1894,8 +1894,9 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
 
 ## M35.5 — Pubblicazione e installazione stabile
 
-- **AT-M35.5-01** — Verificare release pubblica, tag, sorgenti e SHA-256
-  dei download rispetto agli asset locali.
-- **AT-M35.5-02** — Verificare staticamente installazione, backup,
-  collegamenti e associazione PDF. Il collaudo runtime dello stabile
-  resta a carico dell’utente.
+- **AT-M35.5-01 PASS** — Release pubblica, tag, sorgenti e SHA-256 dei
+  cinque download verificati.
+- **AT-M35.5-02 PASS per le verifiche statiche** — Installazione, backup,
+  collegamento e valori di integrazione disponibili verificati. Il
+  collaudo runtime dello stabile resta a carico dell’utente.
+  Vedere [M35.5](M35_5_REPORT.md).

@@ -1096,6 +1096,7 @@ funzionale della candidata e autorizzato M35.5. Vedere `M35_4_REPORT.md`.
 
 ### M35.5 — Pubblicazione stabile v0.20.1
 
-Pubblicare gli artefatti verificati della candidata e aggiornare lo
-stabile con backup della v0.20.0. Il collaudo dell’installazione stabile
-spetta all’utente. Vedere `M35_5_REPORT.md` per gli esiti.
+Pubblicata v0.20.1 come ultima release stabile. Verificati i cinque
+download e aggiornato lo stabile con backup integro della v0.20.0.
+Il collaudo runtime dell’installazione stabile spetta all’utente.
+Vedere `M35_5_REPORT.md`.
