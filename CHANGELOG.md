@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.1 — Candidata Windows x64
+## 0.20.1 — Windows x64
 
 - Migliorata la compatibilità della divisione e dell’estrazione. I dati
   Enfocus e altre strutture proprietarie accessorie possono essere rimossi
@@ -12,7 +12,7 @@
   verificabile possono diventare statici. Il dialogo avvisa della
   possibile perdita delle informazioni accessorie.
 
-[Note della candidata v0.20.1](RELEASE_NOTES_0_20_1.md)
+[Note della release v0.20.1](RELEASE_NOTES_0_20_1.md)
 
 ## 0.20.0 — Windows x64
 

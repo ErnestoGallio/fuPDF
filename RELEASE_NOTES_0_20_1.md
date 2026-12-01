@@ -1,4 +1,4 @@
-# fuPDF v0.20.1 · Candidata Windows x64
+# fuPDF v0.20.1 · Windows x64
 
 Dal menu **File → Dividi ed estrai pagine…** puoi dividere o estrarre
 pagine anche da PDF Enfocus che prima venivano rifiutati per i dati di

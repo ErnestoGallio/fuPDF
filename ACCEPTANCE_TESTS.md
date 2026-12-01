@@ -1889,6 +1889,13 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
   FileVersion e ProductVersion, risorse, font, prompt, licenze, dipendenze
   native, riservatezza, integrità degli ZIP e provenienza dal commit.
   Verificare che build precedenti e installazione stabile siano integre.
-- **AT-M35.4-02 — Collaudo funzionale della candidata — NOT RUN.**
-  Avvio, isolamento dei worker, dialoghi, derivazione, annotazioni e profili
-  di revisione saranno collaudati dall’utente sulla candidata esatta.
+- **AT-M35.4-02 — Collaudo funzionale della candidata — PASS**,
+  confermato dall’utente sulla candidata esatta.
+
+## M35.5 — Pubblicazione e installazione stabile
+
+- **AT-M35.5-01** — Verificare release pubblica, tag, sorgenti e SHA-256
+  dei download rispetto agli asset locali.
+- **AT-M35.5-02** — Verificare staticamente installazione, backup,
+  collegamenti e associazione PDF. Il collaudo runtime dello stabile
+  resta a carico dell’utente.

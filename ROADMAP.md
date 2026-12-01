@@ -1091,4 +1091,11 @@ completa eseguita in modalità strict. Vedere `M35_2_REPORT.md`.
 Preparare la candidata portabile Windowed con CRT di sistema secondo
 M34.2. La suite completa in modalità strict è già stata superata,
 come confermato dall’utente. Il gate di questa fase è statico.
-Il collaudo funzionale della candidata spetta all’utente prima di M35.5.
+Le verifiche statiche sono superate. L’utente ha confermato il collaudo
+funzionale della candidata e autorizzato M35.5. Vedere `M35_4_REPORT.md`.
+
+### M35.5 — Pubblicazione stabile v0.20.1
+
+Pubblicare gli artefatti verificati della candidata e aggiornare lo
+stabile con backup della v0.20.0. Il collaudo dell’installazione stabile
+spetta all’utente. Vedere `M35_5_REPORT.md` per gli esiti.
