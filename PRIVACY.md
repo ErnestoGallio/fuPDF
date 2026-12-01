@@ -1,6 +1,6 @@
 # Privacy
 
-Questa informativa descrive il comportamento di fuPDF v0.20.0.
+Questa informativa descrive il comportamento di fuPDF v0.20.1.
 
 ## Lettura e annotazione locale
 
@@ -14,7 +14,9 @@ offline e fuPDF non raccoglie telemetria.
 
 Divisione ed estrazione di pagine scrivono localmente PDF separati. Possono
 conservare le annotazioni correnti, comprese quelle ancora da salvare, e i
-metadati pertinenti del documento di origine.
+metadati pertinenti del documento di origine. Alcune informazioni
+accessorie possono andare perse. Verifica le annotazioni, i metadati
+e gli eventuali allegati rimasti prima di condividere un derivato.
 
 ## Revisione con IA
 

@@ -37,6 +37,9 @@ Control può impedirne l'esecuzione se il binario è sconosciuto. [Documentazion
 
 [Scarica fuPDF v0.20.0 per Windows x64](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/download/v0.20.0/fuPDF-0.20.0-windows-x64.zip) · [Release e sorgenti](https://github.com/Juan-DeDiosMartinez/fuPDF/releases/tag/v0.20.0)
 
+Questo checkout prepara la candidata locale v0.20.1. Il download qui sopra
+resta quello della versione stabile pubblicata. [Note della candidata v0.20.1](RELEASE_NOTES_0_20_1.md)
+
 ## Dividi ed estrai pagine
 
 Apri un PDF e scegli **File → Dividi ed estrai
@@ -57,7 +60,7 @@ confermate e ancora da salvare. La sostituzione di un file esistente
 richiede una conferma. Puoi annullare fino all’inizio della pubblicazione
 e aprire la cartella di destinazione dal riepilogo.
 
-Nel codice di sviluppo con M35.1, fuPDF mantiene testo selezionabile,
+Nella candidata v0.20.1, fuPDF mantiene testo selezionabile,
 grafica, livelli, risorse di stampa e annotazioni native sulle pagine
 incluse. Alcune informazioni accessorie possono andare perse, tra cui
 metadati, dati Enfocus, tag di accessibilità, segnalibri e allegati di

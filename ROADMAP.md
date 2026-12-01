@@ -1085,3 +1085,10 @@ Aggiornati i riferimenti operativi e `origin` a
 `Juan-DeDiosMartinez/fuPDF`. Corpus privato disponibile e isolamento
 del runner verificato. L’utente ha confermato il superamento della suite
 completa eseguita in modalità strict. Vedere `M35_2_REPORT.md`.
+
+### M35.4 — Candidata locale Windows x64 v0.20.1
+
+Preparare la candidata portabile Windowed con CRT di sistema secondo
+M34.2. La suite completa in modalità strict è già stata superata,
+come confermato dall’utente. Il gate di questa fase è statico.
+Il collaudo funzionale della candidata spetta all’utente prima di M35.5.

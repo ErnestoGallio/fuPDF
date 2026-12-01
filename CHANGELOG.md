@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.1 — Candidata Windows x64
+
+- Migliorata la compatibilità della divisione e dell’estrazione. I dati
+  Enfocus e altre strutture proprietarie accessorie possono essere rimossi
+  senza bloccare la selezione.
+- I PDF derivati conservano contenuto nativo, risorse di stampa, livelli
+  e annotazioni, comprese le modifiche confermate ancora da salvare.
+- Alcuni accessori, tra cui tag, allegati documentali, segnalibri e
+  certificazioni, possono andare persi. I campi di modulo con resa
+  verificabile possono diventare statici. Il dialogo avvisa della
+  possibile perdita delle informazioni accessorie.
+
+[Note della candidata v0.20.1](RELEASE_NOTES_0_20_1.md)
+
 ## 0.20.0 — Windows x64
 
 - Migliorata la localizzazione delle correzioni della revisione multimodale

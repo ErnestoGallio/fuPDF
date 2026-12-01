@@ -1,9 +1,8 @@
 # Avvisi di terze parti della candidata Windows x64
 
-Questo inventario si applica alla candidata v0.20.0 con Python 3.14.10.
-BUILD-SOURCE.json, RELEASE-ASSETS.json e SHA256SUMS.txt identificano lo
-snapshot locale e gli ZIP della compilazione M34.2. Per una build pubblica,
-RELEASE-SOURCE.json identifica l'esportazione del commit corrispondente.
+Questo inventario si applica alla candidata v0.20.1 con Python 3.14.10.
+RELEASE-SOURCE.json identifica l’esportazione del commit compilato.
+RELEASE-ASSETS.json e SHA256SUMS.txt collegano la ricevuta agli ZIP M35.4.
 M22.7 ha già prodotto e verificato
 una prima coppia di ZIP, distinta dalle candidate successive.
 Non vengono distribuiti CRT Microsoft app-local o installer Microsoft.
@@ -27,7 +26,7 @@ non richieste dalle licenze.
 | PyInstaller | 6.22.3, bootloader e codice di avvio. Il testo incluso documenta GPLv2 o successiva con eccezione per il bundle e i file Apache 2.0. |
 | Font | Source Sans 3 3.052 e Courier Prime 3.018, SIL OFL 1.1, con gli avvisi in `_internal/pdf_annotator/assets/fonts`. |
 
-La v0.20.0 include fontTools
+La candidata include fontTools
 4.69.1 (MIT) e pypdf 7.2.0 (BSD-3-Clause), usati nel worker del resolver
 Unicode. Conservare `LICENSES/fontTools-4.69.1.txt`,
 `LICENSES/fontTools-4.69.1-external.txt` e `LICENSES/pypdf-7.2.0.txt`.

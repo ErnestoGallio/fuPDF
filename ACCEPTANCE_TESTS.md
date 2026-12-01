@@ -1882,3 +1882,13 @@ Acrobat Desktop e InDesign restano **NOT RUN**.
 - **Installazione Windows locale — PASS.** Verificati backup v0.19.0,
   avvio, versione visibile, collegamento, apertura da Esplora file e
   associazione PDF predefinita preservata. Vedere `M34_3_REPORT.md`.
+
+## M35.4 — Candidata locale Windows x64 v0.20.1
+
+- **AT-M35.4-01 — Verifiche statiche.** Controllare PE x64 Windowed,
+  FileVersion e ProductVersion, risorse, font, prompt, licenze, dipendenze
+  native, riservatezza, integrità degli ZIP e provenienza dal commit.
+  Verificare che build precedenti e installazione stabile siano integre.
+- **AT-M35.4-02 — Collaudo funzionale della candidata — NOT RUN.**
+  Avvio, isolamento dei worker, dialoghi, derivazione, annotazioni e profili
+  di revisione saranno collaudati dall’utente sulla candidata esatta.
